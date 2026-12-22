@@ -29,8 +29,8 @@ export default function Login() {
   }
 
   return (
-    <AuthLayout title="Welcome back" subtitle="Log in to your account"
-                footer={<AuthSwitch label="New here?" to="/register" text="Create an account" />}>
+    <AuthLayout title="Log in"
+                footer={<AuthSwitch label="New seller?" to="/create-shop" text="Create shop" />}>
       <form onSubmit={submit} className="space-y-3.5">
         <Field label="Email or phone">
           <input className="input" name="username" required autoComplete="username" spellCheck={false} autoCapitalize="none"
@@ -40,7 +40,7 @@ export default function Login() {
           <input className="input pr-12" name="password" type={show ? 'text' : 'password'} required autoComplete="current-password"
                  value={form.password} onChange={set('password')} />
           <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}
-                  className="absolute top-0 right-0 grid size-11 place-items-center rounded-lg text-muted hover:text-ink">
+                  className="absolute top-0 right-0 grid size-10 place-items-center rounded-lg text-muted hover:text-ink">
             {show ? <EyeOff className="size-[18px]" aria-hidden /> : <Eye className="size-[18px]" aria-hidden />}
           </button>
         </Field>

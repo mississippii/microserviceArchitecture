@@ -170,7 +170,7 @@ function Filters({ tree, base, f, update, onClear, activeCount, onClose }) {
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]))
   }, [base])
   const toggleOrigin = (o) => update({ origin: f.origins.includes(o) ? f.origins.filter((x) => x !== o) : [...f.origins, o] })
-  const row = (active) => `flex min-h-11 lg:pointer-fine:min-h-8 w-full items-center gap-1.5 rounded-md px-2 text-left text-[13px] transition-colors ${active ? 'bg-ink font-semibold text-white' : 'hover:bg-brand-50'}`
+  const row = (active) => `flex min-h-10 lg:pointer-fine:min-h-8 w-full items-center gap-1.5 rounded-md px-2 text-left text-[13px] transition-colors ${active ? 'bg-ink font-semibold text-white' : 'hover:bg-brand-50'}`
 
   return (
     <div className={onClose ? 'p-3' : 'rounded-xl bg-white p-3 ring-1 ring-line'}>
@@ -179,7 +179,7 @@ function Filters({ tree, base, f, update, onClear, activeCount, onClose }) {
         <h2 className="text-sm font-semibold">Filters</h2>
         {activeCount > 0 && <button className="ml-auto min-h-8 text-xs font-medium underline underline-offset-2" onClick={onClear}>Clear all</button>}
         {onClose && (
-          <button className={`${activeCount > 0 ? '' : 'ml-auto'} -mr-1 inline-flex size-11 items-center justify-center rounded-lg text-muted hover:bg-brand-50`} onClick={onClose} aria-label="Close filters">
+          <button className={`${activeCount > 0 ? '' : 'ml-auto'} -mr-1 inline-flex size-10 items-center justify-center rounded-lg text-muted hover:bg-brand-50`} onClick={onClose} aria-label="Close filters">
             <X className="size-5" aria-hidden />
           </button>
         )}
@@ -218,7 +218,7 @@ function Filters({ tree, base, f, update, onClear, activeCount, onClose }) {
         <FilterSection title="Origin district">
           <div className="space-y-0.5">
             {origins.map(([o, n]) => (
-              <label key={o} className="flex min-h-11 lg:pointer-fine:min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-[13px] hover:bg-brand-50">
+              <label key={o} className="flex min-h-10 lg:pointer-fine:min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-[13px] hover:bg-brand-50">
                 <input type="checkbox" className="size-3.5 accent-black" checked={f.origins.includes(o)} onChange={() => toggleOrigin(o)} />
                 {o} <Count n={n} />
               </label>
@@ -237,7 +237,7 @@ function Filters({ tree, base, f, update, onClear, activeCount, onClose }) {
       </FilterSection>
 
       <FilterSection title="More">
-        <label className={`flex min-h-11 lg:pointer-fine:min-h-8 items-center gap-2 rounded-md px-2 text-[13px] cursor-pointer hover:bg-brand-50`}>
+        <label className={`flex min-h-10 lg:pointer-fine:min-h-8 items-center gap-2 rounded-md px-2 text-[13px] cursor-pointer hover:bg-brand-50`}>
           <input type="checkbox" className="size-3.5 accent-black" checked={f.multi} onChange={(e) => update({ multi: e.target.checked })} />
           Sold by 2+ sellers
         </label>

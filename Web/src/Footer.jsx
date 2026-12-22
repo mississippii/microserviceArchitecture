@@ -25,7 +25,7 @@ export default function Footer() {
           <div className="col-span-3 sm:col-span-1">
             <Link to="/" className="inline-flex items-center gap-2">
               <Mark inverse className="size-6" />
-              <span className="font-display text-[15px] font-semibold tracking-[0.22em] text-white uppercase" translate="no">{BRAND.name}</span>
+              <span className="font-display text-sm font-semibold tracking-[0.22em] text-white uppercase" translate="no">{BRAND.name}</span>
             </Link>
             <p className="mt-2 max-w-xs text-[13px] leading-relaxed">Original products from verified sellers, with a full refund if it isn&apos;t.</p>
           </div>

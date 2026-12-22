@@ -8,4 +8,6 @@ public interface VerificationRepository extends JpaRepository<VerificationReques
     List<VerificationRequest> findByStatusOrderByIdAsc(VerificationRequest.Status status);
 
     java.util.Optional<VerificationRequest> findFirstBySellerIdOrderByIdDesc(Long sellerId);
+
+    java.util.Optional<VerificationRequest> findFirstBySellerIdAndStatusOrderByIdDesc(Long sellerId, VerificationRequest.Status status);
 }

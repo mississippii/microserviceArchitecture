@@ -19,10 +19,15 @@ public class SellerController {
     public record CreateShopRequest(
             @NotBlank @Size(max = 150) String shopName,
             @NotBlank @Size(max = 300) String address,
+            @NotBlank @Size(max = 100) String upazila,
+            @NotBlank @Size(max = 100) String district,
             @NotNull @DecimalMin("-90") @DecimalMax("90") Double lat,
             @NotNull @DecimalMin("-180") @DecimalMax("180") Double lng,
             @NotNull @Min(100) @Max(100000) Integer deliveryRadiusM,
-            @NotBlank @Pattern(regexp = "^(\\d{10}|\\d{13}|\\d{17})$", message = "must be 10, 13 or 17 digits") String nidNumber,
+            @Pattern(regexp = "^(\\d{10}|\\d{13}|\\d{17})?$", message = "must be 10, 13 or 17 digits") String nidNumber,
+            @Pattern(regexp = "^(\\d{12})?$", message = "must be 12 digits") String tinNumber,
+            @Size(max = 50) String tradeLicenceNumber,
+            java.time.LocalDate tradeLicenceExpiry,
             Seller.MobileBanking mobileBankingProvider,
             @Pattern(regexp = "^(01[3-9]\\d{8})?$", message = "must be a Bangladeshi mobile number") String mobileBankingNumber,
             @Size(max = 100) String bankName,
@@ -31,9 +36,23 @@ public class SellerController {
             @Size(max = 100) String bankBranch) {
 
         SellerService.ShopData data() {
-            return new SellerService.ShopData(shopName, address, lat, lng, deliveryRadiusM, nidNumber,
+            return new SellerService.ShopData(shopName, address, upazila, district, lat, lng, deliveryRadiusM, nidNumber, tinNumber, tradeLicenceNumber, tradeLicenceExpiry,
                     mobileBankingProvider, mobileBankingNumber, bankName, bankAccountName, bankAccountNumber, bankBranch);
         }
+    }
+
+    /** Create shop from the login page: owner + shop. Public; the client logs in afterwards. */
+    public record RegisterShopRequest(
+            @NotBlank @Size(max = 100) String ownerName,
+            @NotBlank @Pattern(regexp = "^01[3-9]\\d{8}$", message = "must be a Bangladeshi mobile number") String phone,
+            @NotBlank @Email @Size(max = 150) String email,
+            @NotBlank @Size(min = 8, max = 72) String password,
+            @NotNull @Valid CreateShopRequest shop) {}
+
+    @PostMapping("/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Seller register(@Valid @RequestBody RegisterShopRequest r) {
+        return sellerService.registerShop(r.ownerName().trim(), r.phone(), r.email(), r.password(), r.shop().data());
     }
 
     public record ExpenseRequest(@NotNull Expense.Category category,
@@ -93,6 +112,13 @@ public class SellerController {
     @PreAuthorize("hasRole('ADMIN')")
     public Seller suspend(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id, @Valid @RequestBody SuspendRequest r) {
         return sellerService.suspend(Long.valueOf(jwt.getSubject()), id, r.suspended());
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('ADMIN')")
+    public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        sellerService.deleteShop(Long.valueOf(jwt.getSubject()), id);
     }
 
     @GetMapping("/{id}")

@@ -36,7 +36,14 @@ public class ShopSaleController {
     private final BooksService books;
 
     public record LineRequest(@NotNull Long listingId, @NotNull @DecimalMin("0.001") @DecimalMax("100000") @Digits(integer = 9, fraction = 3) BigDecimal quantity,
-                              @NotNull @DecimalMin("0") @Digits(integer = 10, fraction = 2) BigDecimal unitPrice) {}
+                              @NotNull @DecimalMin("0") @Digits(integer = 10, fraction = 2) BigDecimal unitPrice,
+                              // goods priced by weight: what the quantity weighed; then unitPrice is per kg and the line is weight × unitPrice
+                              @DecimalMin("0.001") @DecimalMax("1000000") @Digits(integer = 9, fraction = 3) BigDecimal weight) {
+
+        BigDecimal amount() {
+            return unitPrice.multiply(weight != null ? weight : quantity);
+        }
+    }
 
     /** paid = null means paid in full. Leaving part to pay later needs a customer: customerId, or the buyer's phone and name. */
     public record SaleRequest(@NotEmpty @Size(max = 50) List<@Valid LineRequest> items,
@@ -49,7 +56,7 @@ public class ShopSaleController {
                               @DecimalMin("0") @Digits(integer = 10, fraction = 2) BigDecimal paid) {}
 
     public record Item(Long listingId, Long productId, String productName, String imageUrl, BigDecimal quantity, String unit,
-                       BigDecimal unitPrice, BigDecimal unitCost) {}
+                       BigDecimal unitPrice, BigDecimal unitCost, BigDecimal weight, String priceUnit) {}
 
     public record SaleDetails(ShopSale sale, List<Item> items) {}
 
@@ -61,7 +68,8 @@ public class ShopSaleController {
         return new SaleDetails(s, items.findBySaleId(s.getId()).stream().map(i -> {
             var l = catalog.listing(i.getListingId());
             var p = catalog.product(l.getProductId());
-            return new Item(i.getListingId(), p.getId(), p.getName(), p.getImageUrl(), i.getQuantity(), l.getUnit().name(), i.getUnitPrice(), i.getUnitCost());
+            return new Item(i.getListingId(), p.getId(), p.getName(), p.getImageUrl(), i.getQuantity(), l.getUnit().name(), i.getUnitPrice(), i.getUnitCost(),
+                    i.getWeight(), i.getWeight() == null ? null : (l.getPriceUnit() == null ? com.marketplace.catalog.Listing.Unit.KG : l.getPriceUnit()).name());
         }).toList());
     }
 
@@ -98,7 +106,12 @@ public class ShopSaleController {
         sale.setPaymentMethod(r.paymentMethod());
         sale.setBuyerName(r.buyerName() == null || r.buyerName().isBlank() ? null : r.buyerName().trim());
         sale.setBuyerPhone(r.buyerPhone() == null || r.buyerPhone().isBlank() ? null : r.buyerPhone());
-        var gross = r.items().stream().map(l -> l.unitPrice().multiply(l.quantity())).reduce(BigDecimal.ZERO, BigDecimal::add);
+        for (var line : r.items()) {
+            var byWeight = catalog.listing(line.listingId()).getPriceUnit() != null;
+            if (byWeight && line.weight() == null) throw Errors.badRequest("Enter the weight: this product is priced by weight.");
+            if (!byWeight && line.weight() != null) throw Errors.badRequest("This product is priced per unit, not by weight.");
+        }
+        var gross = r.items().stream().map(LineRequest::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         var discount = r.discount() == null ? BigDecimal.ZERO : r.discount();
         if (discount.compareTo(gross) > 0) throw Errors.badRequest("The discount can't be more than the sale.");
         var total = gross.subtract(discount).setScale(2, RoundingMode.HALF_UP);
@@ -120,13 +133,16 @@ public class ShopSaleController {
         sale = sales.save(sale);
         for (var line : r.items()) {
             // what the line really earned per unit, with the sale's discount spread over the lines
-            var net = gross.signum() == 0 ? line.unitPrice() : line.unitPrice().multiply(total).divide(gross, 2, RoundingMode.HALF_UP);
+            // per stock unit, for the batches' sales: a weighed line's amount spread over its crates
+            var perUnit = line.weight() == null ? line.unitPrice() : line.amount().divide(line.quantity(), 2, RoundingMode.HALF_UP);
+            var net = gross.signum() == 0 ? perUnit : perUnit.multiply(total).divide(gross, 2, RoundingMode.HALF_UP);
             var listing = catalog.sellInShop(shopId, line.listingId(), line.quantity(), sale.getId(), net);
             var item = new ShopSaleItem();
             item.setSaleId(sale.getId());
             item.setListingId(listing.getId());
             item.setQuantity(line.quantity());
             item.setUnitPrice(line.unitPrice());
+            item.setWeight(line.weight());
             item.setUnitCost(listing.getCostPrice());
             items.save(item);
         }

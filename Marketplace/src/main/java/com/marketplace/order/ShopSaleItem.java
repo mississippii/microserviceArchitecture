@@ -18,6 +18,7 @@ public class ShopSaleItem {
     private Long saleId;
     private Long listingId;
     private BigDecimal quantity; // fractions for loose goods (2.5 kg)
-    private BigDecimal unitPrice;
+    private BigDecimal unitPrice; // per the listing's price unit when weight is set (per kg)
+    private BigDecimal weight;    // how much the quantity weighed, for goods priced by weight; the line is weight × unitPrice
     private BigDecimal unitCost;
 }

@@ -25,6 +25,8 @@ public class Listing {
     private BigDecimal stock;
     @Enumerated(EnumType.STRING)
     private Unit unit = Unit.PCS;     // how this seller counts and prices it
+    @Enumerated(EnumType.STRING)
+    private Unit priceUnit;           // price is per this unit when it differs and has no fixed size (stock in crates, price per kg); null = per unit
     private BigDecimal reorderLevel;  // low-stock alert; null = app default
     private String sourceNote;
     private boolean active = true;

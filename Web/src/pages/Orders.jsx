@@ -25,7 +25,7 @@ export default function Orders() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <h1 className="text-xl font-semibold sm:text-2xl">My orders</h1>
+      <h1 className="text-lg font-semibold sm:text-xl">My orders</h1>
       <ErrorMsg error={orders.error} />
       {orders.loading && !orders.data && <p className="text-sm text-muted">Loading your orders…</p>}
       {orders.data?.length === 0 && (
@@ -62,7 +62,7 @@ function OrderCard({ details, reviewed, onChange }) {
   return (
     <article className="panel space-y-3 p-4">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <h2 className="num text-[15px] font-semibold">#{order.id}</h2>
+        <h2 className="num text-sm font-semibold">#{order.id}</h2>
         <StatusBadge status={order.status} />
         <PayBadge payment={payment} />
         <span className="text-xs text-muted">{timeAgo(order.createdAt)}</span>
@@ -112,7 +112,7 @@ function OrderCard({ details, reviewed, onChange }) {
           ) : (
             <>
               {reviewed ? <p className="text-sm text-muted">Thanks, you reviewed this order.</p> : <ReviewForm orderId={order.id} />}
-              <button className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline underline-offset-2" onClick={() => setReporting(true)}>
+              <button className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium underline underline-offset-2" onClick={() => setReporting(true)}>
                 <ShieldAlert className="size-4" aria-hidden /> Not original or not as described? Report it
               </button>
             </>
@@ -209,7 +209,7 @@ function ReviewForm({ orderId }) {
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} star`}
                   onClick={() => setRating(n)}
-                  className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-brand-50">
+                  className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-brand-50">
             <Star className={`size-6 ${n <= rating ? 'fill-ink text-ink' : 'text-line'}`} aria-hidden />
           </button>
         ))}

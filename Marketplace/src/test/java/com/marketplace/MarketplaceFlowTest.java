@@ -53,9 +53,12 @@ class MarketplaceFlowTest {
         jdbc.update("update users set email = 'Staff@Example.com' where phone = '01733333333'");
         assertThat(login("staff@example.com")).isNotNull();
 
+        // the same number in international form logs in too
+        assertThat(login("+880 1711-111111")).isNotNull();
+
         // Seller opens a shop in Chattogram (5 km delivery radius)
         var shopBody = new java.util.HashMap<String, Object>(Map.of(
-                "shopName", "Ctg Mango House", "address", "GEC, Chattogram",
+                "shopName", "Ctg Mango House", "address", "GEC", "upazila", "Panchlaish", "district", "Chattogram",
                 "lat", 22.3590, "lng", 91.8210, "deliveryRadiusM", 5000, "nidNumber", "1234567890"));
         // A shop needs an NID and somewhere to be paid: mobile banking, a bank account, or both
         assertThat(call(HttpMethod.POST, "/api/sellers", seller, shopBody).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -69,7 +72,7 @@ class MarketplaceFlowTest {
 
         // Admin creates catalog
         var group = call(HttpMethod.POST, "/api/catalog/categories", admin, Map.of("name", "Food"));
-        var cat = call(HttpMethod.POST, "/api/catalog/categories", admin, Map.of("name", "Fruits", "parentId", id(group)));
+        var cat = call(HttpMethod.POST, "/api/catalog/categories", admin, Map.of("name", "Test fruits", "parentId", id(group)));
         assertThat(((Number) cat.getBody().get("parentId")).longValue()).isEqualTo(id(group));
         // only two levels: a category can't be put under a category that is itself inside a group
         assertThat(call(HttpMethod.POST, "/api/catalog/categories", admin, Map.of("name", "Mango", "parentId", id(cat)))
@@ -77,11 +80,15 @@ class MarketplaceFlowTest {
         var product = call(HttpMethod.POST, "/api/catalog/products", admin, Map.of(
                 "categoryId", id(cat), "name", "Rajshahi Mango - Himsagar 1kg", "originRegion", "Rajshahi"));
         var productId = id(product);
-        // Varieties: one level under a product, stored with the full name, in the product's category
+        // Varieties: one level under a product, in the product's category; stored as "হিমসাগর", shown as "আম - হিমসাগর"
         var mango = call(HttpMethod.POST, "/api/catalog/products", admin, Map.of("categoryId", id(group), "name", "আম"));
         var himsagar = call(HttpMethod.POST, "/api/catalog/products", admin, Map.of("categoryId", id(group), "parentId", id(mango), "name", "হিমসাগর"));
         assertThat(himsagar.getBody().get("name")).isEqualTo("আম - হিমসাগর");
         assertThat(((Number) himsagar.getBody().get("categoryId")).longValue()).isEqualTo(id(group));
+        // renaming the product renames how its varieties read
+        call(HttpMethod.PUT, "/api/catalog/products/" + id(mango), admin, Map.of("categoryId", id(group), "name", "Mango"));
+        assertThat(call(HttpMethod.GET, "/api/catalog/products/" + id(himsagar), null, null).getBody().get("name")).isEqualTo("Mango - হিমসাগর");
+        call(HttpMethod.PUT, "/api/catalog/products/" + id(mango), admin, Map.of("categoryId", id(group), "name", "আম"));
         assertThat(call(HttpMethod.POST, "/api/catalog/products", admin, Map.of("categoryId", id(cat), "parentId", id(himsagar), "name", "x"))
                 .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         // Remove: a product with varieties can't go until they do; an unused variety can
@@ -481,6 +488,76 @@ class MarketplaceFlowTest {
         // Another customer's token can't see this order
         assertThat(call(HttpMethod.GET, "/api/orders/" + orderId, admin, null).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN); // admin lacks CUSTOMER role
+
+        // Create shop from the login page: owner and shop together, or neither
+        var newShop = new java.util.HashMap<String, Object>(Map.of("shopName", "Bagha Fruits", "address", "Bagha", "upazila", "Bagha", "district", "Rajshahi",
+                "lat", 24.19, "lng", 88.84, "deliveryRadiusM", 5000, "nidNumber", "1234567890", // NID already used by Ctg Mango House
+                "tinNumber", "123456789012", "mobileBankingProvider", "NAGAD"));
+        newShop.put("mobileBankingNumber", "01755555555");
+        var signUp = new java.util.HashMap<String, Object>(Map.of("ownerName", "Rahim", "phone", "01755555555",
+                "email", "rahim@example.com", "password", "password123", "shop", newShop));
+        assertThat(call(HttpMethod.POST, "/api/sellers/register", null, signUp).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(jdbc.queryForObject("select count(*) from users where phone = '01755555555'", Integer.class)).isZero(); // rolled back
+        newShop.put("tinNumber", "12345"); // a TIN is 12 digits
+        newShop.put("nidNumber", "9876543210");
+        assertThat(call(HttpMethod.POST, "/api/sellers/register", null, signUp).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        newShop.put("tinNumber", "123456789012");
+        newShop.remove("nidNumber"); // NID, TIN and trade licence are asked for but not required yet
+        newShop.put("tradeLicenceNumber", "TRAD/DNCC/012345/2026");
+        newShop.put("tradeLicenceExpiry", "2027-06-30");
+        var opened = call(HttpMethod.POST, "/api/sellers/register", null, signUp);
+        assertThat(opened.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(opened.getBody().get("status")).isEqualTo("PENDING");
+        var owner = login("01755555555");
+        var ownShop = call(HttpMethod.GET, "/api/sellers/me", owner, null).getBody();
+        assertThat(ownShop.get("tinNumber")).isEqualTo("123456789012");
+        assertThat(ownShop.get("nidNumber")).isNull();
+        assertThat(ownShop.get("tradeLicenceNumber")).isEqualTo("TRAD/DNCC/012345/2026");
+        assertThat(ownShop.get("tradeLicenceExpiry")).isEqualTo("2027-06-30");
+        assertThat(ownShop.get("district")).isEqualTo("Rajshahi");
+
+        // Staff verify a pending shop straight from the seller list, without a documents link
+        var ownShopId = ((Number) ownShop.get("id")).longValue();
+        var direct = "/api/verifications/shops/" + ownShopId + "/decision";
+        assertThat(call(HttpMethod.POST, direct, owner, Map.of("approve", true)).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.POST, direct, admin, Map.of("approve", false)).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST); // reject needs a note
+        assertThat(call(HttpMethod.POST, direct, admin, Map.of("approve", true)).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(call(HttpMethod.GET, "/api/sellers/me", owner, null).getBody().get("status")).isEqualTo("VERIFIED");
+        assertThat(call(HttpMethod.GET, "/api/verifications/me", owner, null).getBody().get("status")).isEqualTo("APPROVED");
+        assertThat(call(HttpMethod.POST, direct, admin, Map.of("approve", true)).getStatusCode()).isEqualTo(HttpStatus.CONFLICT); // already verified
+
+        // Priced by weight: crates on the shelf, price per kg, each sale weighed (crates aren't all the same weight)
+        var weighedBuy = call(HttpMethod.POST, "/api/books/purchases", owner, Map.of("paymentMethod", "CASH", "items", List.of(Map.of(
+                "productId", id(lychee), "quantity", 10, "unitCost", 1500, "price", 90, "unit", "CRATE", "priceUnit", "KG"))));
+        assertThat(weighedBuy.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        var weighedListing = ((Number) ((Map<?, ?>) ((List<?>) weighedBuy.getBody().get("items")).get(0)).get("listingId")).longValue();
+        assertThat(jdbc.queryForObject("select price_unit from listings where id = ?", String.class, weighedListing)).isEqualTo("KG");
+        var noWeight = Map.of("listingId", weighedListing, "quantity", 2, "unitPrice", 90);
+        assertThat(call(HttpMethod.POST, "/api/shop-sales", owner, Map.of("items", List.of(noWeight), "paymentMethod", "CASH")).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        var weighedSale = call(HttpMethod.POST, "/api/shop-sales", owner, Map.of("paymentMethod", "CASH",
+                "items", List.of(Map.of("listingId", weighedListing, "quantity", 2, "weight", 37.5, "unitPrice", 90))));
+        assertThat(weighedSale.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(((Number) ((Map<?, ?>) weighedSale.getBody().get("sale")).get("total")).doubleValue()).isEqualTo(3375.0); // 37.5 kg × ৳90
+        assertThat(jdbc.queryForObject("select stock from listings where id = ?", Double.class, weighedListing)).isEqualTo(8.0); // crates
+        var weighedLine = (Map<?, ?>) ((List<?>) weighedSale.getBody().get("items")).get(0);
+        assertThat(weighedLine.get("priceUnit")).isEqualTo("KG");
+        assertThat(((Number) weighedLine.get("weight")).doubleValue()).isEqualTo(37.5);
+        assertThat(call(HttpMethod.POST, "/api/orders", customer, order(weighedListing, 1)).getStatusCode()).isEqualTo(HttpStatus.CONFLICT); // not online
+        assertBatchesMatchStock();
+
+        // Admin deletes a shop: the owner's account and everything that is theirs go, other people stay
+        var oldShopId = id(shop);
+        assertThat(jdbc.queryForObject("select count(*) from orders where seller_id = ?", Integer.class, oldShopId)).isPositive();
+        assertThat(call(HttpMethod.DELETE, "/api/sellers/" + oldShopId, seller, null).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.DELETE, "/api/sellers/" + oldShopId, admin, null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(jdbc.queryForObject("select count(*) from users where phone = '01711111111'", Integer.class)).isZero();
+        for (var table : List.of("listings", "orders", "shop_sales", "customers", "purchases", "expenses", "payouts", "claims", "reviews")) {
+            assertThat(jdbc.queryForObject("select count(*) from " + table + " where seller_id = ?", Integer.class, oldShopId)).as(table).isZero();
+        }
+        assertThat(jdbc.queryForObject("select count(*) from users where phone in ('01722222222', '01733333333', '01755555555')", Integer.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("select count(*) from audit_log where action = 'ACCOUNT_DELETED'", Integer.class)).isEqualTo(1);
+        assertThat(call(HttpMethod.DELETE, "/api/sellers/" + oldShopId, admin, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     // ---------- helpers ----------

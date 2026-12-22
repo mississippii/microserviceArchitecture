@@ -115,7 +115,7 @@
 
 @layer components {
   .input {
-    @apply min-h-11 w-full rounded-lg border border-line bg-white px-3 py-2 text-[15px] text-ink placeholder:text-muted/80 outline-none transition-colors focus:border-brand-700 focus:ring-2 focus:ring-brand-700/15 disabled:bg-cotton;
+    @apply min-h-10 w-full rounded-lg border border-line bg-white px-3 py-1.5 text-sm text-ink placeholder:text-muted/80 outline-none transition-colors focus:border-brand-700 focus:ring-2 focus:ring-brand-700/15 disabled:bg-cotton;
   }
   .label {
     @apply mb-1 block text-sm font-medium text-ink;
@@ -124,15 +124,15 @@
     @apply mt-1 block text-xs text-muted;
   }
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-700 px-3.5 text-sm font-semibold text-white shadow-[0_1px_2px_rgb(0_0_0/0.25)] transition-colors hover:bg-brand-800 active:bg-brand-900 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-brand-700 px-3 text-sm font-semibold text-white shadow-[0_1px_2px_rgb(0_0_0/0.25)] transition-colors hover:bg-brand-800 active:bg-brand-900 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-quiet, .btn-outline {
-    @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink transition-colors hover:border-brand-200 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink transition-colors hover:border-brand-200 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-danger {
-    @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-madder-700 transition-colors hover:bg-madder-50 disabled:opacity-50;
+    @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-madder-700 transition-colors hover:bg-madder-50 disabled:opacity-50;
   }
-  /* Buttons are compact (user decision, like tradebazaar): 14px text, 12-14px sides; 44px stays the touch floor. */
+  /* Compact everywhere (user decision, Dec 2026): controls 40px tall, 14px text, 12px sides. 40px is well above the 24px WCAG 2.2 AA target minimum. */
   /* Phones: panels and cards run edge to edge (user decision: use the full width). */
   .panel {
     @apply rounded-xl border border-line bg-white max-sm:-mx-3 max-sm:rounded-none max-sm:border-x-0;

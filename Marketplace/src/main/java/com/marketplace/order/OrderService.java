@@ -56,6 +56,7 @@ public class OrderService {
             if (!Objects.equals(sellerId, listing.getSellerId())) {
                 throw Errors.badRequest("all items in one order must be from the same seller");
             }
+            if (listing.getPriceUnit() != null) throw Errors.conflict("this product is priced by weight; it can only be bought in the shop");
             if (!listing.isActive() || listing.getPrice() == null) throw Errors.conflict("this offer is no longer available");
             var item = new OrderItem();
             item.setListingId(listing.getId());

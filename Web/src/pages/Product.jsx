@@ -31,7 +31,7 @@ export default function ProductPage() {
 
   return (
     <div className="space-y-5">
-      <Link to={parent ? `/p/${parent.id}` : '/'} className="inline-flex min-h-11 items-center gap-1 text-[15px] font-medium text-brand-700 hover:underline">
+      <Link to={parent ? `/p/${parent.id}` : '/'} className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
         <ArrowLeft className="size-4" aria-hidden /> {parent ? parent.name : 'Back to shop'}
       </Link>
 
@@ -47,11 +47,11 @@ export default function ProductPage() {
                 <MapPin className="size-3.5" aria-hidden /> From {p.originRegion}
               </span>
             )}
-            <h1 className="text-2xl font-semibold leading-tight sm:text-3xl">{p?.name || ' '}</h1>
+            <h1 className="text-xl font-semibold leading-tight sm:text-3xl">{p?.name || ' '}</h1>
             {best != null && (
-              <p className="text-2xl font-semibold text-ink"><span className="text-sm font-medium text-muted">from </span><span className="num">{money(best)}</span></p>
+              <p className="text-xl font-semibold text-ink"><span className="text-sm font-medium text-muted">from </span><span className="num">{money(best)}</span></p>
             )}
-            {p?.description && <p className="max-w-prose text-[15px] leading-relaxed text-muted">{p.description}</p>}
+            {p?.description && <p className="max-w-prose text-sm leading-relaxed text-muted">{p.description}</p>}
           </div>
 
           <ul className="grid gap-2 rounded-2xl bg-brand-50 p-4 text-sm text-brand-900 sm:grid-cols-2">
@@ -115,14 +115,14 @@ export default function ProductPage() {
                       </p>
                       {o.sourceNote && <p className="mt-1.5 text-xs text-muted">Source: {o.sourceNote}</p>}
                       {o.hasDetails && (
-                        <button type="button" className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium underline-offset-2 hover:underline"
+                        <button type="button" className="mt-1 inline-flex min-h-10 items-center gap-1 text-sm font-medium underline-offset-2 hover:underline"
                                 aria-expanded={open === o.listingId} onClick={() => setOpen(open === o.listingId ? null : o.listingId)}>
                           Details <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${open === o.listingId ? 'rotate-180' : ''}`} aria-hidden />
                         </button>
                       )}
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-2">
-                      <p className="num text-xl font-semibold text-ink">{money(o.price)}<span className="text-sm font-normal text-muted">{per(o.unit)}</span></p>
+                      <p className="num text-lg font-semibold text-ink">{money(o.price)}<span className="text-sm font-normal text-muted">{per(o.unit)}</span></p>
                       <div className="flex gap-1.5">
                         <AddToCart listingId={o.listingId} shopName={o.shopName} />
                         <button className="btn min-h-10 px-5" onClick={() => setBuying(o)}>Buy</button>
@@ -236,7 +236,7 @@ function BuySheet({ offer, product, onClose }) {
             <p className="truncate font-semibold">{product.name}</p>
             <p className="truncate text-sm text-muted">{offer.shopName} · <span className="num">{money(offer.price)}{per(offer.unit)}</span></p>
           </div>
-          <button className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-brand-50" onClick={onClose} aria-label="Close">
+          <button className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-brand-50" onClick={onClose} aria-label="Close">
             <X className="size-5" aria-hidden />
           </button>
         </div>
@@ -244,7 +244,7 @@ function BuySheet({ offer, product, onClose }) {
         <div className="p-5">
           {user?.role !== 'CUSTOMER' ? (
             <div className="space-y-3 text-center">
-              <p className="text-[15px]">Log in with a customer account to place your order.</p>
+              <p className="text-sm">Log in with a customer account to place your order.</p>
               <Link to="/login" className="btn w-full">Log in</Link>
               <Link to="/register" className="btn-quiet w-full">Create an account</Link>
             </div>
@@ -258,9 +258,9 @@ function BuySheet({ offer, product, onClose }) {
               <div className="flex items-center justify-between">
                 <span className="label mb-0">Quantity</span>
                 <div className="inline-flex items-center rounded-xl ring-1 ring-line">
-                  <button type="button" className="inline-flex size-11 items-center justify-center text-brand-800 disabled:opacity-40" onClick={() => setQty(qty - 1)} disabled={qty <= 1} aria-label="Decrease quantity"><Minus className="size-4" aria-hidden /></button>
+                  <button type="button" className="inline-flex size-10 items-center justify-center text-brand-800 disabled:opacity-40" onClick={() => setQty(qty - 1)} disabled={qty <= 1} aria-label="Decrease quantity"><Minus className="size-4" aria-hidden /></button>
                   <output className="num w-10 text-center text-lg font-semibold" aria-live="polite">{qty}</output>
-                  <button type="button" className="inline-flex size-11 items-center justify-center text-brand-800 disabled:opacity-40" onClick={() => setQty(qty + 1)} disabled={qty >= offer.stock} aria-label="Increase quantity"><Plus className="size-4" aria-hidden /></button>
+                  <button type="button" className="inline-flex size-10 items-center justify-center text-brand-800 disabled:opacity-40" onClick={() => setQty(qty + 1)} disabled={qty >= offer.stock} aria-label="Increase quantity"><Plus className="size-4" aria-hidden /></button>
                 </div>
               </div>
               <Field label="Address">

@@ -110,7 +110,6 @@ public class CatalogService {
         return products.save(fill(new Product(), categoryId, parentId, name, description, originRegion, imageUrl));
     }
 
-    // ponytail: a variety's name holds its parent's name; renaming the parent doesn't rename its varieties.
     private Product fill(Product p, Long categoryId, Long parentId, String name, String description, String originRegion, String imageUrl) {
         name = name.trim();
         if (parentId != null) {
@@ -119,7 +118,10 @@ public class CatalogService {
             if (parentId.equals(p.getId())) throw Errors.badRequest("a product can't be its own variety");
             categoryId = parent.getCategoryId(); // a variety lives in its product's category
             var prefix = parent.getName() + " - ";
-            if (!name.startsWith(prefix)) name = prefix + name;
+            if (name.startsWith(prefix)) name = name.substring(prefix.length()); // only the variety's own name is stored
+            p.setParent(parent);
+        } else {
+            p.setParent(null);
         }
         if (!categories.existsById(categoryId)) throw Errors.notFound("category");
         p.setCategoryId(categoryId);
@@ -232,13 +234,15 @@ public class CatalogService {
                 "UPDATE stock_allocations SET quantity = round(quantity * :f, 3), unit_price = round(unit_price / :f, 2) WHERE batch_id IN (SELECT id FROM stock_batches WHERE listing_id = :id)",
                 "UPDATE purchase_items SET quantity = round(quantity * :f, 3), unit_cost = round(unit_cost / :f, 2) WHERE listing_id = :id",
                 "UPDATE stock_movements SET change = round(change * :f, 3), unit_cost = round(unit_cost / :f, 2) WHERE listing_id = :id",
-                "UPDATE shop_sale_items SET quantity = round(quantity * :f, 3), unit_price = round(unit_price / :f, 2), unit_cost = round(unit_cost / :f, 2) WHERE listing_id = :id",
+                // a line priced by weight keeps its price per kg; only its count changes
+                "UPDATE shop_sale_items SET quantity = round(quantity * :f, 3), unit_price = CASE WHEN weight IS NULL THEN round(unit_price / :f, 2) ELSE unit_price END, unit_cost = round(unit_cost / :f, 2) WHERE listing_id = :id",
                 // the stock is exactly what its batches hold, so rounding can't pull them apart
                 "UPDATE listings SET stock = COALESCE((SELECT SUM(remaining) FROM stock_batches WHERE listing_id = :id), 0), cost_price = round(cost_price / :f, 2), reorder_level = round(reorder_level * :f, 3) WHERE id = :id")) {
             entityManager.createNativeQuery(sql).setParameter("f", perOld).setParameter("id", listingId).executeUpdate();
         }
         entityManager.refresh(l);
         l.setUnit(unit);
+        l.setPriceUnit(null); // recounted in the new unit, priced per that unit
         if (price != null && l.getPrice() == null) l.setActive(true); // priced for the first time: it goes on sale, as in setPrice
         l.setPrice(price);
         return l;
@@ -256,17 +260,23 @@ public class CatalogService {
 
     /** The shop's listing of a product, created with this price and unit if it doesn't exist yet. */
     @Transactional
-    public Listing listingFor(Long sellerUserId, Long productId, BigDecimal price, Listing.Unit unit) {
+    public Listing listingFor(Long sellerUserId, Long productId, BigDecimal price, Listing.Unit unit, Listing.Unit priceUnit) {
         var shop = sellerService.myVerifiedShop(sellerUserId);
         var existing = listings.findBySellerIdAndProductId(shop.getId(), productId);
-        if (existing.isPresent() && existing.get().getDeletedAt() == null) return existing.get();
-        if (existing.isPresent()) {
+        Listing l;
+        if (existing.isPresent() && existing.get().getDeletedAt() == null) {
+            l = existing.get();
+        } else if (existing.isPresent()) {
             var old = existing.get();
-            return upsertListing(sellerUserId, new StockChange(productId, price == null ? old.getPrice() : price, null,
+            l = upsertListing(sellerUserId, new StockChange(productId, price == null ? old.getPrice() : price, null,
                     unit == null ? old.getUnit() : unit, old.getReorderLevel(), null, null, null, old.getSourceNote(), true));
+        } else {
+            // No price yet: the product is in the shop's stock but not on sale online until it gets one.
+            l = upsertListing(sellerUserId, new StockChange(productId, price, null, unit, null, null, null, null, null, price != null));
         }
-        // No price yet: the product is in the shop's stock but not on sale online until it gets one.
-        return upsertListing(sellerUserId, new StockChange(productId, price, null, unit, null, null, null, null, null, price != null));
+        // How it is priced can change only while none is on the shelf, like its unit.
+        if (l.getStock().signum() == 0) l.setPriceUnit(priceUnit == l.getUnit() ? null : priceUnit);
+        return l;
     }
 
     /** Goods received into one of the shop's listings: stock goes up, the average cost follows, and they become a batch (its id is returned). */

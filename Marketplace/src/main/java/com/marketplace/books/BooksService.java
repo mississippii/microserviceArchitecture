@@ -109,7 +109,7 @@ public class BooksService {
     // ---------- purchases: stock comes in, its cost averages in, the money goes out ----------
 
     /** Only the product and quantity are needed. unitCost and price can be added later from the shipment; unit is for a product new to the shop. */
-    public record Line(Long productId, BigDecimal quantity, BigDecimal unitCost, BigDecimal price, Listing.Unit unit, java.time.LocalDate expiresOn) {}
+    public record Line(Long productId, BigDecimal quantity, BigDecimal unitCost, BigDecimal price, Listing.Unit unit, Listing.Unit priceUnit, java.time.LocalDate expiresOn) {}
 
     /**
      * price and stock are the product's now, in the shop. remaining = what is left of this line's own goods;
@@ -117,7 +117,8 @@ public class BooksService {
      */
     public record ItemView(Long id, Long listingId, Long productId, String productName, String imageUrl, String unit,
                            BigDecimal quantity, BigDecimal unitCost, BigDecimal price, BigDecimal stock,
-                           BigDecimal remaining, BigDecimal sold, BigDecimal revenue, java.time.LocalDate expiresOn) {}
+                           BigDecimal remaining, BigDecimal sold, BigDecimal revenue, java.time.LocalDate expiresOn,
+                           String priceUnit) {} // set: price is per this unit (per kg), stock in `unit`
 
     /** costs: transport, labour… paid for this shipment; they count as expenses in the accounts. */
     public record PurchaseView(Purchase purchase, List<ItemView> items, List<com.marketplace.seller.Expense> costs) {}
@@ -134,7 +135,7 @@ public class BooksService {
         p = purchases.save(p);
         var register = "Purchase #" + p.getId() + (p.getNote() == null ? "" : " · " + p.getNote());
         for (var line : lines) {
-            var listing = catalog.listingFor(userId, line.productId(), line.price(), line.unit());
+            var listing = catalog.listingFor(userId, line.productId(), line.price(), line.unit(), line.priceUnit());
             var item = new PurchaseItem();
             item.setPurchaseId(p.getId());
             item.setListingId(listing.getId());
@@ -228,7 +229,7 @@ public class BooksService {
             var s = sales.getOrDefault(i.getBatchId(), new CatalogService.BatchSales(BigDecimal.ZERO, BigDecimal.ZERO));
             return new ItemView(i.getId(), l.getId(), l.getProductId(), product.getName(), product.getImageUrl(), l.getUnit().name(),
                     i.getQuantity(), i.getUnitCost(), l.getPrice(), l.getDeletedAt() == null ? l.getStock() : BigDecimal.ZERO,
-                    batch.getRemaining(), s.sold(), s.revenue(), batch.getExpiresOn());
+                    batch.getRemaining(), s.sold(), s.revenue(), batch.getExpiresOn(), l.getPriceUnit() == null ? null : l.getPriceUnit().name());
         }).toList(), sellerService.shipmentCosts(p.getId()));
     }
 }

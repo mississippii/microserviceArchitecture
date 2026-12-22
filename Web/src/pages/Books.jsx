@@ -1,7 +1,7 @@
 import { Children, useMemo, useState } from 'react'
 import { BarChart3, ChevronLeft, ChevronRight, Download, Phone, Plus, ReceiptText, Search, Store, UserRound, Users, X } from 'lucide-react'
 import { api, downloadCsv, money, qty } from '../api'
-import { Drawer, Empty, ErrorMsg, Fab, Field, Picker, Segmented, StatTile, Success, timeAgo, useLoad } from '../ui'
+import { Drawer, Empty, ErrorMsg, Fab, Field, localPhone, Picker, Segmented, StatTile, Success, timeAgo, useLoad } from '../ui'
 
 // The seller's books: customers who buy on due, purchases, the day book and the accounts summary.
 // Every figure comes from the server, worked out from sales, purchases, payments and expenses.
@@ -10,7 +10,7 @@ export const METHODS = [['CASH', 'Cash'], ['BKASH', 'bKash'], ['NAGAD', 'Nagad']
 export const METHOD_LABEL = { ...Object.fromEntries(METHODS), PLATFORM: 'Platform' }
 const METHOD_OPTIONS = METHODS.map(([value, label]) => ({ value, label }))
 
-const KIND = { SALE: 'Shop sale', ORDER: 'Online order', RECEIVED: 'Due collected', PURCHASE: 'Stock bought', EXPENSE: 'Expense', SETTLEMENT: 'Platform settlement' }
+const KIND = { SALE: 'Sale', ORDER: 'Online order', RECEIVED: 'Due collected', PURCHASE: 'Stock bought', EXPENSE: 'Expense', SETTLEMENT: 'Platform settlement' }
 export const EXPENSE = { RENT: 'Rent', TRANSPORT: 'Transport', PACKAGING: 'Packaging', SALARY: 'Salary', UTILITIES: 'Utilities', MARKETING: 'Marketing', OTHER: 'Other' }
 
 /** yyyy-mm-dd in the phone's own time zone. */
@@ -71,7 +71,7 @@ export function Customers() {
       <Fab label="Customer" onClick={() => setEditing({})} />
       <ErrorMsg error={list.error} />
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <StatTile icon={Users} label="Owe you" value={list.data && money(total)} hint={`${owing.length} of ${all.length}`} />
+        <StatTile icon={Users} label="Owe you" value={list.data && money(total)} hint={owing.length ? `${owing.length} ${owing.length === 1 ? 'customer' : 'customers'}` : null} />
         <StatTile label="Advance" value={list.data && money(ahead)} />
       </div>
 
@@ -79,7 +79,7 @@ export function Customers() {
         <label className="flex items-center gap-2 border-b border-line px-4">
           <Search className="size-4 shrink-0 text-muted" aria-hidden />
           <span className="sr-only">Find</span>
-          <input className="min-h-11 w-full bg-transparent text-[15px] outline-none" type="search" placeholder="Name or phone…" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="min-h-10 w-full bg-transparent text-sm outline-none" type="search" placeholder="Name or phone…" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
         {list.data && shown.length === 0 && <Empty icon={UserRound} title={all.length ? 'No match' : 'No customers yet'} />}
         <ul className="divide-y divide-line">
@@ -131,8 +131,8 @@ function CustomerForm({ customer, onClose, onSaved }) {
       <form id="party-form" onSubmit={submit} className="space-y-3">
         <Field label="Name"><input className="input" required maxLength={100} autoComplete="off" value={form.name} onChange={set('name')} /></Field>
         <Field label="Phone">
-          <input className="input num" type="tel" inputMode="numeric" pattern="01[3-9][0-9]{8}" maxLength={11} placeholder="01XXXXXXXXX" autoComplete="off"
-                 value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, '') })} />
+          <input className="input num" type="tel" inputMode="numeric" pattern="01[3-9][0-9]{8}" placeholder="01XXXXXXXXX" autoComplete="off"
+                 value={form.phone} onChange={(e) => setForm({ ...form, phone: localPhone(e.target.value) })} />
         </Field>
         <Field label="Address"><input className="input" maxLength={300} autoComplete="off" value={form.address} onChange={set('address')} /></Field>
         <Field label="Old due" prefix="৳"><input className="input num" type="number" inputMode="decimal" step="0.01" placeholder="0" value={form.openingBalance} onChange={set('openingBalance')} /></Field>
@@ -173,7 +173,7 @@ function Account({ id, onClose, onChange, onEdit }) {
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-xs font-medium text-muted">{b > 0 ? 'Owes you' : b < 0 ? 'Advance' : 'Settled'}</p>
-              <p className="num text-2xl font-semibold">{money(Math.abs(b))}</p>
+              <p className="num text-xl font-semibold">{money(Math.abs(b))}</p>
               {(p.phone || p.address) && <p className="truncate text-xs text-muted">{[p.phone, p.address].filter(Boolean).join(' · ')}</p>}
             </div>
             {p.phone && <a href={`tel:${p.phone}`} className="btn-quiet px-3" aria-label={`Call ${p.name}`}><Phone className="size-4" aria-hidden /></a>}
@@ -220,7 +220,7 @@ function Account({ id, onClose, onChange, onEdit }) {
                     </span>
                     <span className="num text-right text-xs text-muted">Bal<span className="block text-sm font-semibold text-ink">{signed(balance)}</span></span>
                     {isPayment && (
-                      <button type="button" className="inline-flex size-11 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink"
+                      <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink"
                               aria-label="Void payment" disabled={act.busy} onClick={() => voidPayment(e)}>
                         <X className="size-4" aria-hidden />
                       </button>
@@ -301,11 +301,15 @@ export function DayBook() {
         </button>
       </div>
       <ErrorMsg error={book.error} />
-      <div className="grid grid-cols-3 gap-2.5">
-        <StatTile label="In" value={book.data && money(moneyIn)} />
-        <StatTile label="Out" value={book.data && money(moneyOut)} />
-        <StatTile label="Net" value={book.data && signed(moneyIn - moneyOut)} />
-      </div>
+      {/* same at-a-glance strip as Sells: three numbers that always fit a phone */}
+      <section className="panel grid grid-cols-3 divide-x divide-line py-3 text-center" aria-label="Day total">
+        {[['In', money(moneyIn)], ['Out', money(moneyOut)], ['Net', signed(moneyIn - moneyOut)]].map(([label, value]) => (
+          <div key={label} className="min-w-0 px-2">
+            <p className="text-xs text-muted">{label}</p>
+            <p className="num truncate text-sm font-semibold">{book.data ? value : '–'}</p>
+          </div>
+        ))}
+      </section>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <section className="panel overflow-hidden" aria-label="By method"><MethodTable rows={rows} /></section>
         <section className="panel" aria-labelledby="entries-heading">
@@ -346,7 +350,6 @@ export function Accounts({ onShop, go }) {
   const from = addDays(to, 1 - Number(range))
   const sum = useLoad(() => api(`/api/books/summary?from=${from}&to=${to}`), [from, to])
   const book = useLoad(() => api(`/api/books/ledger?from=${from}&to=${to}`), [from, to])
-  const platform = useLoad(() => api('/api/orders/seller/money'))
   const expenses = useLoad(() => api('/api/sellers/me/expenses'))
   const s = sum.data
   const reload = () => { sum.reload(); book.reload(); expenses.reload() }
@@ -365,7 +368,7 @@ export function Accounts({ onShop, go }) {
     ['Sales', s.sales],
     ['Product cost', -s.costOfGoods],
     ['Gross profit', s.grossProfit, true],
-    ['Platform commission', -s.commission],
+    ...(Number(s.commission) ? [['Platform commission', -s.commission]] : []), // only from old online orders
     ['Expenses', -s.expenses],
     ['Stock lost or damaged', -s.stockLoss],
   ]
@@ -440,7 +443,6 @@ export function Accounts({ onShop, go }) {
           )}
         </section>
 
-        <Settlement money={platform} />
         <Expenses expenses={expenses} from={from} onChange={reload} />
       </div>
 
@@ -470,41 +472,6 @@ export function Accounts({ onShop, go }) {
           </table>
         )}
       </section>
-    </section>
-  )
-}
-
-/** What the seller and the platform owe each other, and past settlements. */
-function Settlement({ money: m }) {
-  const b = m.data?.balance
-  const owes = b && Number(b.amount) < 0
-  return (
-    <section className="panel p-4" aria-labelledby="settle-heading">
-      <h2 id="settle-heading" className="text-sm font-semibold">Balance with the platform</h2>
-      <ErrorMsg error={m.error} />
-      {b && (
-        <>
-          <p className="num mt-2 text-xl font-semibold">{money(Math.abs(Number(b.amount)))}</p>
-          <p className="text-sm text-muted">
-            {Number(b.amount) === 0 ? 'Nothing to settle right now.'
-              : owes ? `You owe this for ${b.orderCount} delivered ${b.orderCount === 1 ? 'order' : 'orders'}: you collected the cash, so the commission (and any refunded order) is due to us.`
-                : `We owe you this for ${b.orderCount} delivered ${b.orderCount === 1 ? 'order' : 'orders'}.`}
-          </p>
-        </>
-      )}
-      {m.data?.payouts.length > 0 && (
-        <ul className="mt-3 divide-y divide-line border-t border-line text-sm">
-          {m.data.payouts.map((p) => (
-            <li key={p.id} className="flex items-center gap-2 py-2">
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">{Number(p.amount) < 0 ? 'You paid' : 'We paid you'} <span className="num">{money(Math.abs(Number(p.amount)))}</span></span>
-                <span className="block truncate text-xs text-muted">{p.orderCount} orders · ref {p.reference}</span>
-              </span>
-              <span className="text-xs text-muted">{timeAgo(p.createdAt)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   )
 }
@@ -548,7 +515,7 @@ function Expenses({ expenses, from, onChange }) {
               </span>
             </span>
             <span className="num font-semibold">{money(x.amount)}</span>
-            <button className="inline-flex size-11 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink" aria-label={`Delete ${EXPENSE[x.category]} expense`} onClick={() => remove(x)}>
+            <button className="inline-flex size-10 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink" aria-label={`Delete ${EXPENSE[x.category]} expense`} onClick={() => remove(x)}>
               <X className="size-4" aria-hidden />
             </button>
           </li>

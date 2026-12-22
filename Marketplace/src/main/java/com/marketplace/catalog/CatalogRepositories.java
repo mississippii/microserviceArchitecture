@@ -25,13 +25,14 @@ interface ProductRepository extends JpaRepository<Product, Long> {
     @Query(nativeQuery = true, value = """
             SELECT p.id             AS "id",
                    p.category_id    AS "categoryId",
-                   p.name           AS "name",
+                   COALESCE(pp.name || ' - ', '') || p.name AS "name",
                    p.origin_region  AS "originRegion",
                    p.image_url      AS "imageUrl",
                    MIN(l.price)     AS "minPrice",
                    CAST(COUNT(DISTINCT s.id) AS integer) AS "sellerCount",
                    CASE WHEN CAST(:lat AS float8) IS NULL THEN NULL ELSE MIN(ST_Distance(s.location, ST_SetSRID(ST_MakePoint(CAST(:lng AS float8), CAST(:lat AS float8)), 4326)::geography)) END AS "nearestM"
             FROM products p
+            LEFT JOIN products pp ON pp.id = p.parent_id
             JOIN listings l ON l.product_id = p.id
             JOIN sellers s ON s.id = l.seller_id
             WHERE l.active
@@ -39,9 +40,9 @@ interface ProductRepository extends JpaRepository<Product, Long> {
               AND s.status = 'VERIFIED'
               AND (CAST(:lat AS float8) IS NULL OR ST_DWithin(s.location, ST_SetSRID(ST_MakePoint(CAST(:lng AS float8), CAST(:lat AS float8)), 4326)::geography, s.delivery_radius_m))
               AND (CAST(:categoryId AS bigint) IS NULL OR p.category_id = CAST(:categoryId AS bigint))
-              AND p.name ILIKE ('%' || :q || '%')
-            GROUP BY p.id
-            ORDER BY "sellerCount" DESC, p.name
+              AND COALESCE(pp.name || ' - ', '') || p.name ILIKE ('%' || :q || '%')
+            GROUP BY p.id, pp.name
+            ORDER BY "sellerCount" DESC, 3
             LIMIT 60
             """)
     List<NearbyProduct> findNearby(@Param("lat") Double lat, @Param("lng") Double lng,

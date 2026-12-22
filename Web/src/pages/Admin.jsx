@@ -48,7 +48,7 @@ export default function Admin() {
       {tab === 'overview' && <Overview sellers={sellers} queue={queue} orders={orders} openClaims={openClaims} sellerById={sellerById} go={setTab} />}
       {tab === 'issues' && <Claims claims={claims} orders={orders} onDecided={() => { claims.reload(); orders.reload() }} />}
       {tab === 'queue' && <Queue queue={queue} sellerById={sellerById} onDecided={sellers.reload} />}
-      {tab === 'sellers' && <Sellers sellers={sellers} canSuspend={isAdmin} />}
+      {tab === 'sellers' && <Sellers sellers={sellers} canSuspend={isAdmin} onVerified={queue.reload} />}
       {tab === 'overview' && isAdmin && <AuditTrail />}
       {tab === 'orders' && <Orders orders={orders} sellerById={sellerById} />}
       {tab === 'catalog' && <Catalog />}
@@ -59,7 +59,7 @@ export default function Admin() {
 function SectionHead({ title, children }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <h1 className="mr-auto text-lg font-semibold sm:text-xl">{title}</h1>
+      <h1 className="mr-auto text-lg font-semibold sm:text-lg">{title}</h1>
       {children}
     </div>
   )
@@ -201,7 +201,7 @@ function Claims({ claims, orders, onDecided }) {
               )}
               <p className="rounded-lg bg-cotton px-3 py-2 text-sm">“{c.details}”</p>
               {c.evidenceUrl && (
-                <a href={c.evidenceUrl} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline underline-offset-2">
+                <a href={c.evidenceUrl} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium underline underline-offset-2">
                   <FileText className="size-4" aria-hidden /> Open customer's photos <ExternalLink className="size-3.5" aria-hidden />
                 </a>
               )}
@@ -230,14 +230,19 @@ function Claims({ claims, orders, onDecided }) {
 function SellerIdentity({ s }) {
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-      <dt className="text-muted">NID</dt><dd className="num">{s.nidNumber}</dd>
+      <dt className="text-muted">NID</dt><dd className="num">{s.nidNumber || '—'}</dd>
+      <dt className="text-muted">TIN</dt><dd className="num">{s.tinNumber || '—'}</dd>
+      <dt className="text-muted">Licence</dt>
+      <dd className="num">{s.tradeLicenceNumber
+        ? <>{s.tradeLicenceNumber}{s.tradeLicenceExpiry && <> · {s.tradeLicenceExpiry < new Date().toISOString().slice(0, 10) ? <strong>expired {s.tradeLicenceExpiry}</strong> : `until ${s.tradeLicenceExpiry}`}</>}</>
+        : '—'}</dd>
       {s.mobileBankingNumber && <><dt className="text-muted">{({ BKASH: 'bKash', NAGAD: 'Nagad', ROCKET: 'Rocket' })[s.mobileBankingProvider]}</dt><dd className="num">{s.mobileBankingNumber}</dd></>}
       {s.bankAccountNumber && <><dt className="text-muted">Bank</dt><dd><span className="num">{s.bankAccountNumber}</span> · {s.bankName}{s.bankBranch && `, ${s.bankBranch}`} · {s.bankAccountName}</dd></>}
     </dl>
   )
 }
 
-function Sellers({ sellers, canSuspend }) {
+function Sellers({ sellers, canSuspend, onVerified }) {
   const balances = useLoad(() => (canSuspend ? api('/api/orders/balances') : Promise.resolve([])), [canSuspend])
   const balanceOf = (id) => balances.data?.find((b) => b.sellerId === id)
   const settle = async (s, b) => {
@@ -265,7 +270,7 @@ function Sellers({ sellers, canSuspend }) {
   const FILTERS = [['all', 'All'], ['VERIFIED', 'Verified'], ['PENDING', 'Pending'], ['SUSPENDED', 'Suspended']]
   const needle = q.trim().toLowerCase()
   const list = all.filter((s) => (filter === 'all' || s.status === filter)
-    && (!needle || s.shopName.toLowerCase().includes(needle) || s.address.toLowerCase().includes(needle)))
+    && (!needle || s.shopName.toLowerCase().includes(needle) || [s.address, s.upazila, s.district].join(' ').toLowerCase().includes(needle)))
 
   const toggle = async (s) => {
     const suspend = s.status === 'VERIFIED'
@@ -278,6 +283,43 @@ function Sellers({ sellers, canSuspend }) {
       await api(`/api/sellers/${s.id}/suspension`, { method: 'POST', body: { suspended: suspend } })
       setDone(`${s.shopName} ${suspend ? 'suspended' : 'reinstated'}.`)
       await sellers.reload()
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  /** Pending shop checked in person: verify or reject it here, no documents link needed. */
+  const verify = async (s, approve) => {
+    const note = approve ? null : prompt(`Reject ${s.shopName}? Write what the seller must fix (they will see this):`)
+    if (approve ? !confirm(`Approve ${s.shopName}? It can start selling right away.`) : !note?.trim()) return
+    setError(null)
+    setBusyId(s.id)
+    try {
+      await api(`/api/verifications/shops/${s.id}/decision`, { method: 'POST', body: { approve, note: note?.trim() || null } })
+      setDone(`${s.shopName} ${approve ? 'approved — it can now sell' : 'rejected'}.`)
+      await sellers.reload()
+      onVerified()
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  /** Admin: delete the shop and its owner's account with all their data. Typing the shop name confirms it. */
+  const remove = async (s) => {
+    const typed = prompt(`Delete ${s.shopName} for good?\n\nThe owner's account, products, stock, sales, books and orders are all removed. This can't be undone.\n\nType the shop name to confirm:`)
+    if (typed == null) return
+    if (typed.trim() !== s.shopName) { setError(new Error('The name you typed does not match, so nothing was deleted.')); return }
+    setError(null)
+    setBusyId(s.id)
+    try {
+      await api(`/api/sellers/${s.id}`, { method: 'DELETE' })
+      setDone(`${s.shopName} and its owner's account were deleted.`)
+      await sellers.reload()
+      onVerified()
     } catch (err) {
       setError(err)
     } finally {
@@ -310,10 +352,10 @@ function Sellers({ sellers, canSuspend }) {
                 <Rating score={s.qualityScore} className="text-xs" />
               </div>
               <p className="truncate text-xs text-muted">
-                {s.address} · delivers <span className="num">{(s.deliveryRadiusM / 1000).toFixed(0)}</span> km
+                {[s.address, s.upazila, s.district].filter(Boolean).join(', ')} · delivers <span className="num">{(s.deliveryRadiusM / 1000).toFixed(0)}</span> km
               </p>
               <details className="mt-1">
-                <summary className="inline-flex min-h-9 cursor-pointer items-center text-xs font-medium underline underline-offset-2">NID and payout account</summary>
+                <summary className="inline-flex min-h-9 cursor-pointer items-center text-xs font-medium underline underline-offset-2">Licences and payout</summary>
                 <SellerIdentity s={s} />
               </details>
               {balanceOf(s.id) && Number(balanceOf(s.id).amount) !== 0 && (
@@ -329,6 +371,19 @@ function Sellers({ sellers, canSuspend }) {
               </a>
               {canSuspend && balanceOf(s.id) && (
                 <button className="btn-quiet" onClick={() => settle(s, balanceOf(s.id))} disabled={busyId === s.id}>Settle</button>
+              )}
+              {s.status === 'PENDING' && (
+                <>
+                  <button className="btn-quiet" onClick={() => verify(s, false)} disabled={busyId === s.id}>Reject</button>
+                  <button className="btn" onClick={() => verify(s, true)} disabled={busyId === s.id}>
+                    <ShieldCheck className="size-4" aria-hidden /> {busyId === s.id ? 'Saving…' : 'Approve'}
+                  </button>
+                </>
+              )}
+              {canSuspend && (
+                <button className="btn-danger px-2.5" onClick={() => remove(s)} disabled={busyId === s.id} aria-label={`Delete ${s.shopName}`} title="Delete account">
+                  <Trash2 className="size-4" aria-hidden />
+                </button>
               )}
               {canSuspend && s.status !== 'PENDING' && (
                 <button className={s.status === 'VERIFIED' ? 'btn-danger' : 'btn'} onClick={() => toggle(s)} disabled={busyId === s.id}>
@@ -479,7 +534,7 @@ function Queue({ queue, sellerById, onDecided }) {
             </dl>
             <SellerIdentity s={r.seller} />
             <a href={r.documentUrl} target="_blank" rel="noreferrer noopener" onClick={() => setOpened({ ...opened, [r.id]: true })}
-               className="flex min-h-11 items-center gap-2 rounded-lg border border-line bg-cotton px-3 text-[15px] font-medium text-brand-900 hover:border-brand-200 hover:bg-brand-50">
+               className="flex min-h-10 items-center gap-2 rounded-lg border border-line bg-cotton px-3 text-sm font-medium text-brand-900 hover:border-brand-200 hover:bg-brand-50">
               <FileText className="size-4 shrink-0" aria-hidden />
               <span className="min-w-0 truncate">Review documents</span>
               <ExternalLink className="ml-auto size-4 shrink-0 text-muted" aria-hidden />
@@ -589,7 +644,7 @@ function Catalog() {
               <ul className="mt-1 divide-y divide-line">
                 {varieties.map((v) => (
                   <li key={v.id} className="flex items-center gap-2 py-0.5 pl-4 pr-2">
-                    <span className="min-w-0 flex-1 truncate text-[15px]">{short(v)}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm">{short(v)}</span>
                     <button className={iconBtn} aria-label={`Edit ${v.name}`} onClick={() => setPanel({ kind: 'product', product: v })}><Pencil className="size-4" aria-hidden /></button>
                     <button className={iconBtn} aria-label={`Remove ${v.name}`} disabled={busy === v.id} onClick={() => remove(v, short(v))}><Trash2 className="size-4" aria-hidden /></button>
                   </li>
@@ -597,7 +652,7 @@ function Catalog() {
               </ul>
               <form onSubmit={addVariety} className="flex gap-2 border-t border-line p-4">
                 <input className="input" required maxLength={150} autoComplete="off" aria-label={`New variety of ${product.name}`}
-                       placeholder="New variety, e.g. হিমসাগর" value={variety} onChange={(e) => setVariety(e.target.value)} />
+                       placeholder="New variety, e.g. Himsagar" value={variety} onChange={(e) => setVariety(e.target.value)} />
                 <button className="btn shrink-0" disabled={busy === 'add'}>{busy === 'add' ? 'Adding…' : 'Add'}</button>
               </form>
             </div>
@@ -672,7 +727,7 @@ function ProductRequests({ categories, onApproved }) {
 
 const ACTION = {
   SELLER_VERIFIED: 'verified a shop', VERIFICATION_REJECTED: 'rejected a verification', SELLER_SUSPENDED: 'suspended a shop', SELLER_REINSTATED: 'reinstated a shop',
-  CLAIM_REFUNDED: 'refunded an order', CLAIM_REJECTED: 'rejected an issue', SETTLED: 'recorded a settlement', PAYOUT_ACCOUNT_CHANGED: 'changed a payout account',
+  CLAIM_REFUNDED: 'refunded an order', CLAIM_REJECTED: 'rejected an issue', SETTLED: 'recorded a settlement', PAYOUT_ACCOUNT_CHANGED: 'changed a payout account', ACCOUNT_DELETED: 'deleted an account',
 }
 
 /** Who did what: approvals, suspensions, refunds, settlements, payout-account changes. */
@@ -685,7 +740,7 @@ function AuditTrail() {
       <ul className="max-h-72 divide-y divide-line overflow-y-auto text-sm">
         {log.data.slice(0, 30).map((a) => (
           <li key={a.id} className="flex flex-wrap items-baseline gap-x-2 px-4 py-2">
-            <span>User #{a.actorId} {ACTION[a.action] || a.action.toLowerCase()} <span className="text-muted">· {a.entity} #{a.entityId}</span></span>
+            <span>{a.actorId ? `User #${a.actorId}` : 'Deleted user'} {ACTION[a.action] || a.action.toLowerCase()} <span className="text-muted">· {a.entity} #{a.entityId}</span></span>
             {a.details && <span className="text-xs text-muted">{a.details}</span>}
             <span className="ml-auto text-xs text-muted">{timeAgo(a.createdAt)}</span>
           </li>
@@ -763,7 +818,7 @@ function Categories({ categories }) {
 function CategoryRow({ c, strong, active, onEdit }) {
   return (
     <button onClick={onEdit} aria-label={`Edit ${c.name}`}
-            className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left hover:bg-brand-50 ${active ? 'bg-brand-50 ring-1 ring-ink' : ''}`}>
+            className={`flex min-h-10 w-full items-center gap-3 rounded-lg px-2 text-left hover:bg-brand-50 ${active ? 'bg-brand-50 ring-1 ring-ink' : ''}`}>
       <ProductImage src={c.imageUrl} small className="size-8 shrink-0 rounded-md" />
       <span className={`min-w-0 flex-1 truncate ${strong ? 'font-semibold' : 'text-sm'}`}>{c.name}</span>
       {!strong && <span className="num text-xs text-muted">{Number(c.commissionRate)}%</span>}
@@ -853,7 +908,7 @@ function ProductForm({ product, parent, group, categories, products, onSaved }) 
       )}
 
       <Field label={variety ? 'Variety' : 'Name'}>
-        <input className="input" required maxLength={200} autoComplete="off" placeholder={variety ? 'হিমসাগর' : 'আম'} value={form.name} onChange={set('name')} />
+        <input className="input" required maxLength={200} autoComplete="off" placeholder={variety ? 'Himsagar' : 'Mango'} value={form.name} onChange={set('name')} />
       </Field>
       {variety && chosen && form.name.trim() && <p className="-mt-2 text-sm text-muted">Saved as <span className="font-medium text-ink">{chosen.name} - {form.name.trim()}</span></p>}
 

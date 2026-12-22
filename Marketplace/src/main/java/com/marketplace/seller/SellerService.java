@@ -15,9 +15,11 @@ public class SellerService {
     private final SellerRepository sellers;
     private final ExpenseRepository expenses;
     private final ActivityService activity;
+    private final com.marketplace.auth.AuthService auth;
 
     /** Everything a seller must give us. Payout: mobile banking, a bank account, or both. */
-    public record ShopData(String shopName, String address, double lat, double lng, int radiusM, String nidNumber,
+    public record ShopData(String shopName, String address, String upazila, String district, double lat, double lng, int radiusM,
+                           String nidNumber, String tinNumber, String tradeLicenceNumber, java.time.LocalDate tradeLicenceExpiry,
                            Seller.MobileBanking mobileBankingProvider, String mobileBankingNumber,
                            String bankName, String bankAccountName, String bankAccountNumber, String bankBranch) {}
 
@@ -39,9 +41,14 @@ public class SellerService {
         }
         s.setShopName(d.shopName().trim());
         s.setAddress(d.address().trim());
+        s.setUpazila(d.upazila().trim());
+        s.setDistrict(d.district().trim());
         s.setLat(d.lat());
         s.setLng(d.lng());
         s.setDeliveryRadiusM(d.radiusM());
+        s.setTinNumber(clean(d.tinNumber()));
+        s.setTradeLicenceNumber(clean(d.tradeLicenceNumber()));
+        s.setTradeLicenceExpiry(s.getTradeLicenceNumber() == null ? null : d.tradeLicenceExpiry());
         s.setMobileBankingProvider(mobile == null ? null : d.mobileBankingProvider());
         s.setMobileBankingNumber(mobile);
         s.setBankAccountNumber(bank);
@@ -51,7 +58,7 @@ public class SellerService {
     }
 
     private void setNid(Seller s, String nid) {
-        if (sellers.existsByNidNumberAndIdNot(nid, s.getId() == null ? -1L : s.getId())) {
+        if (nid != null && sellers.existsByNidNumberAndIdNot(nid, s.getId() == null ? -1L : s.getId())) {
             throw Errors.conflict("this NID number is already used by another shop");
         }
         s.setNidNumber(nid);
@@ -65,8 +72,15 @@ public class SellerService {
         var s = new Seller();
         s.setUserId(userId);
         apply(s, d);
-        setNid(s, d.nidNumber());
+        setNid(s, clean(d.nidNumber()));
         return sellers.save(s);
+    }
+
+    /** Sign-up for a shop: the owner's account and the shop in one go. Any error (NID taken, no payout account) creates neither. */
+    @Transactional
+    public Seller registerShop(String ownerName, String phone, String email, String password, ShopData d) {
+        var user = auth.register(phone, ownerName, password, com.marketplace.auth.User.Role.SELLER, email);
+        return createShop(user.getId(), d);
     }
 
     public Seller get(Long sellerId) {
@@ -92,17 +106,26 @@ public class SellerService {
         var s = myShop(userId);
         var payoutBefore = s.getMobileBankingNumber() + "/" + s.getBankAccountNumber();
         apply(s, d);
-        if (!d.nidNumber().equals(s.getNidNumber())) {
-            // The NID is what staff verified; it can only be corrected before approval.
-            if (s.getStatus() != Seller.Status.PENDING) {
+        var nid = clean(d.nidNumber());
+        if (!java.util.Objects.equals(nid, s.getNidNumber())) {
+            // A verified NID can only be corrected before approval; a shop that had none may add it any time.
+            if (s.getNidNumber() != null && s.getStatus() != Seller.Status.PENDING) {
                 throw Errors.conflict("your NID was verified and can't be changed; contact support");
             }
-            setNid(s, d.nidNumber());
+            setNid(s, nid);
         }
         if (!payoutBefore.equals(s.getMobileBankingNumber() + "/" + s.getBankAccountNumber())) {
             activity.audit(userId, "PAYOUT_ACCOUNT_CHANGED", "seller", s.getId(), null);
         }
         return s;
+    }
+
+    /** Admin: delete the shop and its owner's account, with all their data. Logged before it goes. */
+    @Transactional
+    public void deleteShop(Long actorId, Long sellerId) {
+        var s = get(sellerId);
+        activity.audit(actorId, "ACCOUNT_DELETED", "seller", s.getId(), s.getShopName());
+        auth.deleteAccount(actorId, s.getUserId());
     }
 
     public java.util.List<Seller> all() {

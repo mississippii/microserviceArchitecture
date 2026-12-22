@@ -5,8 +5,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
 @org.springframework.scheduling.annotation.EnableScheduling // the morning expiry alerts
-public class MarketplaceApplication {
+public class MarketplaceApp {
     public static void main(String[] args) {
-        SpringApplication.run(MarketplaceApplication.class, args);
+        SpringApplication.run(MarketplaceApp.class, args);
     }
 }

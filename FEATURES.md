@@ -12,9 +12,9 @@ Checked against the code on 13 Nov 2026 (backend `Marketplace/`, web `Web/`).
 ### 1.1 Accounts and sign-in
 | | Feature | Notes |
 |---|---|---|
-| ✅ | Sign up as a customer | Name, Bangladeshi mobile number (01XXXXXXXXX), password; email optional |
+| ✅ | Sign up as a customer | Name, Bangladeshi mobile number (01XXXXXXXXX; +880… typed or pasted becomes 01…, in every phone field), password; email optional |
 | ✅ | Sign up as a seller | Same form with the seller choice; email is required for sellers |
-| ✅ | Log in | By phone, or by email (staff log in by email) |
+| ✅ | Log in | By phone (01… or +880…), or by email (staff log in by email) |
 | ✅ | Stay logged in | JWT token kept in the browser |
 | ✅ | Log out | Back gesture after logging out does not reopen the private area |
 | ✅ | Seller swiping back out of the Seller Centre | Asks "Do you want to log out?" instead of showing the customer site; Cancel stays in the Seller Centre |
@@ -308,7 +308,7 @@ Tabs: Overview, Verification, Issues, Sellers, Orders, Catalogue.
 | | Feature | Notes |
 |---|---|---|
 | ✅ | Spring Boot 3.5 / Java 21 modular monolith | Modules: auth, catalog, customer, order, payment, review, seller, books, verification, activity |
-| ✅ | PostgreSQL + PostGIS, Flyway migrations V1–V21 | |
+| ✅ | PostgreSQL + PostGIS, Flyway migrations V1–V25 | V22 seeds the shared catalogue; V23 stores varieties by their own name; V24–V25 English names |
 | ✅ | Role-based security on every endpoint | CUSTOMER, SELLER, ADMIN, VERIFIER |
 | ✅ | Balances computed from rows, never stored | Dues, stock value, profit |
 | ✅ | Integration test of the whole flow | `MarketplaceFlowTest` (Testcontainers) |

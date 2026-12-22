@@ -2,14 +2,14 @@ import { useState } from 'react'
 import { MapPin, Pencil, Plus, Trash2 } from 'lucide-react'
 import { api } from '../api'
 import { useAuth } from '../auth'
-import { ErrorMsg, Field, Success, useLoad } from '../ui'
+import { ErrorMsg, Field, localPhone, Success, useLoad } from '../ui'
 
 /** Account: profile + password for everyone, saved delivery addresses for customers. */
 export default function Account() {
   const { user } = useAuth()
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <h1 className="text-xl font-semibold sm:text-2xl">My account</h1>
+      <h1 className="text-lg font-semibold sm:text-xl">My account</h1>
       <Profile />
       {user.role === 'CUSTOMER' && <Addresses />}
       <Password />
@@ -71,7 +71,7 @@ function Addresses() {
   const [form, setForm] = useState(null) // null = closed; {id?} = editing / adding
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'tel' ? localPhone(e.target.value) : e.target.value })
 
   const submit = async (e) => {
     e.preventDefault()
@@ -110,9 +110,9 @@ function Addresses() {
               <p>{a.recipientName} <span className="num text-muted">{a.phone}</span></p>
               <p className="text-muted">{a.address}</p>
             </div>
-            <button className="inline-flex size-11 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink" aria-label={`Edit ${a.label}`}
+            <button className="inline-flex size-10 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink" aria-label={`Edit ${a.label}`}
                     onClick={() => { setError(null); setForm({ id: a.id, label: a.label, recipientName: a.recipientName, phone: a.phone, address: a.address, isDefault: a.default }) }}><Pencil className="size-4" aria-hidden /></button>
-            <button className="inline-flex size-11 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink" aria-label={`Delete ${a.label}`} onClick={() => remove(a)}><Trash2 className="size-4" aria-hidden /></button>
+            <button className="inline-flex size-10 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink" aria-label={`Delete ${a.label}`} onClick={() => remove(a)}><Trash2 className="size-4" aria-hidden /></button>
           </li>
         ))}
       </ul>
@@ -127,7 +127,7 @@ function Addresses() {
           <Field label="Address" hint="House, road, area, city.">
             <textarea className="input" name="street-address" autoComplete="street-address" rows={2} required maxLength={300} value={form.address} onChange={set('address')} />
           </Field>
-          <label className="flex min-h-11 items-center gap-3 text-sm">
+          <label className="flex min-h-10 items-center gap-3 text-sm">
             <input type="checkbox" className="size-5 accent-black" checked={form.isDefault} onChange={set('isDefault')} /> Use as my default address
           </label>
           <ErrorMsg error={error} />

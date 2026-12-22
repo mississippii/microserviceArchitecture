@@ -58,7 +58,7 @@ export default function Cart() {
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-3">
-        <h1 className="text-xl font-semibold sm:text-2xl">Cart</h1>
+        <h1 className="text-lg font-semibold sm:text-xl">Cart</h1>
         <ErrorMsg error={cart.error || error} />
         {shops.map(([sellerId, shopName]) => (
           <section key={sellerId} className="panel" aria-label={`Items from ${shopName}`}>
@@ -81,7 +81,7 @@ export default function Cart() {
                     <button className="inline-flex size-10 items-center justify-center disabled:opacity-40" aria-label="One more" disabled={l.quantity >= l.stock}
                             onClick={() => change(`/api/cart/${l.id}`, { method: 'PUT', body: { quantity: l.quantity + 1 } })}><Plus className="size-4" aria-hidden /></button>
                   </div>
-                  <button className="inline-flex size-11 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink" aria-label={`Remove ${l.productName}`}
+                  <button className="inline-flex size-10 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink" aria-label={`Remove ${l.productName}`}
                           onClick={() => change(`/api/cart/${l.id}`, { method: 'DELETE' })}><Trash2 className="size-4" aria-hidden /></button>
                 </li>
               ))}

@@ -73,7 +73,10 @@ public class ReportService {
               FROM customer_payments cp JOIN customers c ON c.id = cp.customer_id
               WHERE cp.seller_id = :seller AND cp.voided_at IS NULL
               UNION ALL
-              SELECT pu.created_at, 'PURCHASE', pu.id, NULL, COALESCE(pu.note, 'Stock'), pu.total, 0, pu.total, pu.payment_method
+              SELECT pu.created_at, 'PURCHASE', pu.id, NULL,
+                     COALESCE((SELECT string_agg(pr.name, ', ' ORDER BY pr.name) FROM purchase_items pi
+                               JOIN listings li ON li.id = pi.listing_id JOIN products pr ON pr.id = li.product_id
+                               WHERE pi.purchase_id = pu.id), pu.note, 'Stock'), pu.total, 0, pu.total, pu.payment_method
               FROM purchases pu
               WHERE pu.seller_id = :seller AND pu.cancelled_at IS NULL
               UNION ALL
@@ -172,7 +175,7 @@ public class ReportService {
 
     private static final String SALE_LINES = """
             WITH lines AS (
-              SELECT l.product_id, l.unit, i.quantity, i.quantity * i.unit_price AS sales, i.quantity * i.unit_cost AS cost
+              SELECT l.product_id, l.unit, i.quantity, COALESCE(i.weight, i.quantity) * i.unit_price AS sales, i.quantity * i.unit_cost AS cost
               FROM shop_sale_items i JOIN shop_sales s ON s.id = i.sale_id JOIN listings l ON l.id = i.listing_id
               WHERE s.seller_id = :seller AND s.voided_at IS NULL AND s.created_at >= :from AND s.created_at < :to
               UNION ALL
@@ -182,10 +185,10 @@ public class ReportService {
               JOIN payments p ON p.order_id = o.id AND p.status <> 'REFUNDED'
               WHERE o.seller_id = :seller AND e.created_at >= :from AND e.created_at < :to
             )
-            SELECT p.id, p.name, lines.unit, SUM(quantity) AS quantity, SUM(sales) AS sales,
+            SELECT p.id, COALESCE(pp.name || ' - ', '') || p.name AS name, lines.unit, SUM(quantity) AS quantity, SUM(sales) AS sales,
                    SUM(COALESCE(cost, 0)) AS cost, BOOL_OR(cost IS NULL) AS cost_missing
-            FROM lines JOIN products p ON p.id = lines.product_id
-            GROUP BY p.id, p.name, lines.unit
+            FROM lines JOIN products p ON p.id = lines.product_id LEFT JOIN products pp ON pp.id = p.parent_id
+            GROUP BY p.id, p.name, pp.name, lines.unit
             ORDER BY sales DESC
             """;
 
@@ -234,7 +237,7 @@ public class ReportService {
                 """, p, BigDecimal.class);
 
         var stock = db.queryForMap("""
-                SELECT COALESCE(SUM(stock * COALESCE(cost_price, 0)), 0) AS at_cost, COALESCE(SUM(stock * price), 0) AS at_price,
+                SELECT COALESCE(SUM(stock * COALESCE(cost_price, 0)), 0) AS at_cost, COALESCE(SUM(stock * price) FILTER (WHERE price_unit IS NULL), 0) AS at_price,
                        COUNT(*) FILTER (WHERE stock > 0 AND cost_price IS NULL) AS no_cost
                 FROM listings WHERE seller_id = :seller
                 """, p);

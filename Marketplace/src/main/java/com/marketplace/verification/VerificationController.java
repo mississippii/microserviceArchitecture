@@ -43,6 +43,13 @@ public class VerificationController {
         return verificationService.pending();
     }
 
+    @PostMapping("/shops/{sellerId}/decision")
+    @PreAuthorize("hasAnyRole('ADMIN','VERIFIER')")
+    public VerificationRequest decideShop(@AuthenticationPrincipal Jwt jwt, @PathVariable Long sellerId,
+                                          @Valid @RequestBody DecisionRequest r) {
+        return verificationService.decideShop(sellerId, Long.valueOf(jwt.getSubject()), r.approve(), r.note());
+    }
+
     @PostMapping("/{id}/decision")
     @PreAuthorize("hasAnyRole('ADMIN','VERIFIER')")
     public VerificationRequest decide(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,

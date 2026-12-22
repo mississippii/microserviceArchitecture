@@ -1,25 +1,19 @@
 import { useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, ImagePlus, MoreVertical, Pencil, ReceiptText, Trash2, Users, UserRound, Banknote, Wallet, ClipboardList, ExternalLink, Inbox, LayoutDashboard, MapPin, MessageSquare, Package,
-  Copy, Minus, PackagePlus, Phone, Plus, Printer, Receipt, Video, RefreshCw, Search, Share2, ShieldCheck, Star, Store, X,
+  ArrowLeft, ShoppingCart, BookOpen, Check, ChevronDown, ChevronRight, ImagePlus, MoreVertical, Pencil, ReceiptText, Trash2, Users, UserRound, Banknote, Wallet, ClipboardList, ExternalLink, LayoutDashboard, MessageSquare, Package,
+  Minus, PackagePlus, Phone, Plus, Printer, Receipt, Video, Search, ShieldCheck, Store, X,
 } from 'lucide-react'
 import { ProductImage, Rating } from '../product-ui'
 import { Accounts, Customers, DayBook, EXPENSE, METHODS, METHOD_LABEL, SectionHead } from './Books'
 import { UNITS, api, isLoose, money, per, qty, upload } from '../api'
 import {
-  Console, Drawer, Empty, ErrorMsg, Fab, Field, FormSection, Picker, LocateButton, PayBadge, Segmented, StatusBadge, StitchTrail, Success, initials, timeAgo, useLoad,
+  Console, Drawer, Empty, ErrorMsg, Fab, Field, FormSection, Picker, LocateButton, Segmented, StatusBadge, StitchTrail, Success, initials, timeAgo, useLoad,
+  localPhone,
 } from '../ui'
 
-const ORDER_STEPS = ['Placed', 'Accepted', 'Shipped', 'Delivered']
-const STEP_OF = { PLACED: 1, ACCEPTED: 2, SHIPPED: 3, DELIVERED: 4, CANCELLED: 1 }
-const NEXT = { PLACED: 'ACCEPTED', ACCEPTED: 'SHIPPED', SHIPPED: 'DELIVERED' }
-const NEXT_LABEL = { ACCEPTED: 'Accept', SHIPPED: 'Mark shipped', DELIVERED: 'Mark delivered' }
-const CANCELLABLE = ['PLACED', 'ACCEPTED']
 const LOW_STOCK = 5
 const isLow = (l) => Number(l.stock) <= Number(l.reorderLevel ?? LOW_STOCK)
-const CLAIM_LABEL = { OPEN: 'under review', REFUNDED: 'refunded', REJECTED: 'rejected' }
-const RADII = [2000, 3000, 5000, 8000, 10000, 15000, 25000]
 
 const notFoundAsNull = (e) => (e.status === 404 ? null : Promise.reject(e))
 const isToday = (iso) => new Date(iso).toDateString() === new Date().toDateString()
@@ -51,7 +45,7 @@ export default function Seller() {
 function Onboarding({ step, shop, children }) {
   return (
     <div className="mx-auto max-w-xl">
-      <h1 className="text-xl font-semibold sm:text-2xl">{shop ? shop.shopName : 'Open your shop'}</h1>
+      <h1 className="text-lg font-semibold sm:text-xl">{shop ? shop.shopName : 'Open your shop'}</h1>
       <div className="mt-4 px-1">
         <StitchTrail steps={['Shop details', 'Documents', 'Verified']} done={step} tone="leaf" />
       </div>
@@ -64,20 +58,20 @@ function Onboarding({ step, shop, children }) {
 function ShopForm({ shop, onSaved }) {
   const [form, setForm] = useState(shop
     ? {
-      shopName: shop.shopName, address: shop.address, lat: shop.lat, lng: shop.lng, deliveryRadiusM: shop.deliveryRadiusM,
-      nidNumber: shop.nidNumber, mobileBankingProvider: shop.mobileBankingProvider || 'BKASH', mobileBankingNumber: shop.mobileBankingNumber || '',
+      shopName: shop.shopName, address: shop.address, upazila: shop.upazila || '', district: shop.district || '', lat: shop.lat, lng: shop.lng, deliveryRadiusM: shop.deliveryRadiusM,
+      nidNumber: shop.nidNumber || '', tinNumber: shop.tinNumber || '', tradeLicenceNumber: shop.tradeLicenceNumber || '', tradeLicenceExpiry: shop.tradeLicenceExpiry || '', mobileBankingProvider: shop.mobileBankingProvider || 'BKASH', mobileBankingNumber: shop.mobileBankingNumber || '',
       bankName: shop.bankName || '', bankAccountName: shop.bankAccountName || '', bankAccountNumber: shop.bankAccountNumber || '', bankBranch: shop.bankBranch || '',
     }
     : {
-      shopName: '', address: '', lat: '', lng: '', deliveryRadiusM: 5000, nidNumber: '',
+      shopName: '', address: '', upazila: '', district: '', lat: '', lng: '', deliveryRadiusM: 5000, nidNumber: '', tinNumber: '', tradeLicenceNumber: '', tradeLicenceExpiry: '',
       mobileBankingProvider: 'BKASH', mobileBankingNumber: '', bankName: '', bankAccountName: '', bankAccountNumber: '', bankBranch: '',
     })
-  const nidLocked = shop && shop.status !== 'PENDING'
+  const nidLocked = shop && shop.nidNumber && shop.status !== 'PENDING'
   const hasPayout = form.mobileBankingNumber.trim() || form.bankAccountNumber.trim()
   const [error, setError] = useState(null)
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
-  const set = (k) => (e) => { setSaved(false); setForm({ ...form, [k]: e.target.value }) }
+  const set = (k) => (e) => { setSaved(false); setForm({ ...form, [k]: e.target.type === 'tel' ? localPhone(e.target.value) : e.target.value }) }
 
   const submit = async (e) => {
     e.preventDefault()
@@ -88,6 +82,8 @@ function ShopForm({ shop, onSaved }) {
         method: shop ? 'PUT' : 'POST',
         body: {
           ...form, lat: Number(form.lat), lng: Number(form.lng), deliveryRadiusM: Number(form.deliveryRadiusM),
+          nidNumber: form.nidNumber.trim() || null, tinNumber: form.tinNumber.trim() || null,
+          tradeLicenceNumber: form.tradeLicenceNumber.trim() || null, tradeLicenceExpiry: form.tradeLicenceExpiry || null,
           mobileBankingProvider: form.mobileBankingNumber.trim() ? form.mobileBankingProvider : null,
         },
       })
@@ -105,8 +101,12 @@ function ShopForm({ shop, onSaved }) {
       {shop && <h2 className="font-semibold">Shop details</h2>}
       <Field label="Shop name"><input className="input" name="organization" autoComplete="organization" required maxLength={150} value={form.shopName} onChange={set('shopName')} /></Field>
       <Field label="Address">
-        <input className="input" name="street-address" autoComplete="street-address" required maxLength={300} value={form.address} onChange={set('address')} />
+        <input className="input" name="street-address" autoComplete="street-address" required maxLength={300} placeholder="Village, area or road" value={form.address} onChange={set('address')} />
       </Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Upazila"><input className="input" autoComplete="address-level3" required maxLength={100} value={form.upazila} onChange={set('upazila')} /></Field>
+        <Field label="District"><input className="input" autoComplete="address-level2" required maxLength={100} value={form.district} onChange={set('district')} /></Field>
+      </div>
       <fieldset className="space-y-2">
         <legend className="sr-only">Shop location</legend>
         <div className="grid grid-cols-2 gap-2">
@@ -114,18 +114,23 @@ function ShopForm({ shop, onSaved }) {
           <Field label="Longitude"><input className="input num" autoComplete="off" type="number" inputMode="decimal" step="any" min="-180" max="180" required value={form.lng} onChange={set('lng')} /></Field>
         </div>
         <LocateButton className="btn-quiet w-full" onPick={({ lat, lng }) => { setSaved(false); setForm({ ...form, lat, lng }) }} />
-        <span className="hint">Tap “Use my location” while you are at the shop.</span>
       </fieldset>
-      <Picker label="Delivery" value={String(form.deliveryRadiusM)} options={RADII.map((m) => ({ value: String(m), label: `${m / 1000} km` }))}
-              onChange={(v) => { setSaved(false); setForm({ ...form, deliveryRadiusM: v }) }} />
-      <Field label="NID" hint={nidLocked ? 'Verified by our team. Contact support to correct it.' : 'Your national ID: 10, 13 or 17 digits. Only our verification team sees it.'}>
-        <input className="input num" inputMode="numeric" autoComplete="off" required pattern="[0-9]{10}|[0-9]{13}|[0-9]{17}" title="10, 13 or 17 digits"
-               disabled={nidLocked} value={form.nidNumber} onChange={set('nidNumber')} />
-      </Field>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Field label="NID" hint={nidLocked ? 'Verified. Contact support to correct it.' : undefined}>
+          <input className="input num" inputMode="numeric" autoComplete="off" pattern="[0-9]{10}|[0-9]{13}|[0-9]{17}" title="10, 13 or 17 digits"
+                 disabled={nidLocked} value={form.nidNumber} onChange={set('nidNumber')} />
+        </Field>
+        <Field label="TIN">
+          <input className="input num" inputMode="numeric" autoComplete="off" pattern="[0-9]{12}" title="TIN: 12 digits" value={form.tinNumber} onChange={set('tinNumber')} />
+        </Field>
+        <Field label="Trade licence"><input className="input num" autoComplete="off" maxLength={50} value={form.tradeLicenceNumber} onChange={set('tradeLicenceNumber')} /></Field>
+        <Field label="Valid until">
+          <input className="input num" type="date" disabled={!form.tradeLicenceNumber.trim()} value={form.tradeLicenceExpiry} onChange={set('tradeLicenceExpiry')} />
+        </Field>
+      </div>
 
       <fieldset className="space-y-3 border-t border-line pt-4">
-        <legend className="float-left w-full text-sm font-semibold">How we pay you</legend>
-        <p className="clear-both text-xs text-muted">Add a mobile banking number, a bank account, or both. Customers never see this.</p>
+        <legend className="float-left w-full text-sm font-semibold">Payout account</legend>
         <div className="grid grid-cols-[120px_1fr] gap-2">
           <Picker label="Wallet" value={form.mobileBankingProvider} options={[{ value: 'BKASH', label: 'bKash' }, { value: 'NAGAD', label: 'Nagad' }, { value: 'ROCKET', label: 'Rocket' }]}
                   onChange={(v) => { setSaved(false); setForm({ ...form, mobileBankingProvider: v }) }} />
@@ -177,7 +182,7 @@ function Verification() {
     return (
       <div className="panel space-y-2 p-4 sm:p-5">
         <Success>Documents sent. Our team will check them and may visit your shop. This page shows “Verified” when you're approved.</Success>
-        <a href={req.documentUrl} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline underline-offset-2">
+        <a href={req.documentUrl} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium underline underline-offset-2">
           View what you sent <ExternalLink className="size-3.5" aria-hidden />
         </a>
       </div>
@@ -208,7 +213,7 @@ function Verification() {
 
 // ---------------------------------------------------------------- workspace
 
-const TABS = ['home', 'sell', 'orders', 'stock', 'customers', 'accounts', 'daybook']
+const TABS = ['home', 'sell', 'stock', 'customers', 'accounts', 'daybook']
 
 function Workspace({ shop, onShopChange }) {
   const [params, setParams] = useSearchParams()
@@ -216,19 +221,17 @@ function Workspace({ shop, onShopChange }) {
   const setTab = (t, product) => { setParams(product ? { tab: t, product } : { tab: t }, { replace: true }); window.scrollTo({ top: 0 }) }
   const products = useLoad(() => api('/api/catalog/products'))
   const listings = useLoad(() => api('/api/listings/me'))
-  const orders = useLoad(() => api('/api/orders/seller'))
   const shopSales = useLoad(() => api('/api/shop-sales'))
   const [saleMsg, setSaleMsg] = useState(null)
   const [selling, setSelling] = useState(false)
   const [shopOpen, setShopOpen] = useState(false)
   const productById = useMemo(() => new Map((products.data || []).map((p) => [p.id, p])), [products.data])
-  const productOfListing = useMemo(() => {
-    const m = new Map((listings.data || []).map((l) => [l.id, productById.get(l.productId) || { name: `Product #${l.productId}` }]))
-    return (listingId) => m.get(listingId) || { name: `Listing #${listingId}` }
-  }, [listings.data, productById])
-
-  const all = orders.data || []
-  const openCount = all.filter(({ order }) => NEXT[order.status]).length
+  const categories = useLoad(() => api('/api/catalog/categories'))
+  // a listing's product group (Fruits, Grocery…): the top of its product's category tree
+  const groupOf = useMemo(() => {
+    const cats = new Map((categories.data || []).map((c) => [c.id, c]))
+    return (l) => { let c = cats.get(productById.get(l.productId)?.categoryId); while (c?.parentId && cats.get(c.parentId)) c = cats.get(c.parentId); return c || { id: 0, name: 'Other' } }
+  }, [categories.data, productById])
 
   const identity = (
     <div className="flex items-center gap-2.5">
@@ -246,24 +249,22 @@ function Workspace({ shop, onShopChange }) {
     <Console identity={identity} value={tab} onChange={setTab} tabs={[
       { id: 'home', label: 'Home', icon: LayoutDashboard },
       { id: 'sell', label: 'Sells', icon: Receipt },
-      { id: 'orders', label: 'Orders', icon: ClipboardList, count: openCount || undefined },
       { id: 'stock', label: 'Stock', icon: Package },
       { id: 'customers', label: 'Customers', icon: Users },
       { id: 'accounts', label: 'Accounts', icon: Wallet },
       { id: 'daybook', label: 'Day book', icon: BookOpen },
     ]}>
       {shop.status === 'SUSPENDED' && (
-        <ErrorMsg error="Your shop is suspended, so customers can't see your products. Finish your open orders and contact support to resolve it." />
+        <ErrorMsg error="Your shop is suspended. Contact support to resolve it." />
       )}
-      {tab === 'home' && <Inventory listings={listings} productById={productById} go={setTab} onSell={(l) => { setSaleMsg(null); setSelling(l) }} />}
-      {tab === 'sell' && <SalesLog shop={shop} sales={shopSales} orders={orders} listings={listings} done={saleMsg} onNew={() => { setSaleMsg(null); setSelling(true) }} />}
+      {tab === 'home' && <Inventory listings={listings} productById={productById} groupOf={groupOf} go={setTab} onSell={(l) => { setSaleMsg(null); setSelling(l) }} />}
+      {tab === 'sell' && <SalesLog shop={shop} sales={shopSales} listings={listings} done={saleMsg} onNew={() => { setSaleMsg(null); setSelling(true) }} />}
       {selling && (
-        <Counter key={selling === true ? 'new' : selling.id} preset={selling === true ? null : selling} listings={listings} productById={productById} sales={shopSales}
-                 onClose={() => setSelling(false)} onDone={(msg) => { setSaleMsg(msg); setSelling(false); if (tab !== 'sell') setTab('sell') }} />
+        <Counter key={selling === true ? 'new' : selling.id} preset={selling === true ? null : selling} listings={listings} productById={productById} groupOf={groupOf} sales={shopSales}
+                 onClose={() => { setSelling(false); if (saleMsg && tab !== 'sell') setTab('sell') }} onDone={setSaleMsg} />
       )}
-      {tab === 'orders' && <SellerOrders shop={shop} orders={orders} productOfListing={productOfListing} onStockChange={listings.reload} />}
       {tab === 'stock' && listings.data && products.data && (
-        <StockIn key={params.get('product') || ''} preset={params.get('product') || ''} products={products} listings={listings} productById={productById} />
+        <StockIn key={params.get('product') || ''} preset={params.get('product') || ''} products={products} listings={listings} productById={productById} groupOf={groupOf} />
       )}
       {tab === 'customers' && <Customers />}
       {tab === 'daybook' && <DayBook />}
@@ -283,18 +284,23 @@ function Workspace({ shop, onShopChange }) {
 
 // ---------------------------------------------------------------- sell in shop
 
+/** A sale line is worth weight × price for goods priced by weight (crates sold per kg), else quantity × price. */
+const amountOf = (x) => Number((x.weight != null ? x.weight : x.quantity) || 0) * Number(x.unitPrice || 0)
+const newLine = (l) => ({ listingId: l.id, quantity: 1, unitPrice: l.price ?? '', ...(l.priceUnit ? { weight: '' } : {}) })
 
-/** Counter sale for walk-in customers: takes stock from the same products customers see online. */
-function Counter({ preset, listings, productById, sales, onClose, onDone }) {
-  const [q, setQ] = useState('')
-  const [lines, setLines] = useState(preset ? [{ listingId: preset.id, quantity: 1, unitPrice: preset.price ?? '' }] : []) // { listingId, quantity, unitPrice }
+
+/** Counter sale for walk-in customers. */
+function Counter({ preset, listings, productById, groupOf, sales, onClose, onDone }) {
+  const [group, setGroup] = useState(preset ? String(groupOf(preset).id) : '') // kept between items: the next one is often from the same group
+  const [lines, setLines] = useState(preset ? [newLine(preset)] : []) // { listingId, quantity, unitPrice, weight? }; newest on top
   const [method, setMethod] = useState('CASH')
-  const [channel, setChannel] = useState('OFFLINE') // walk-in by default; online = a known buyer, name and phone required
   const [buyer, setBuyer] = useState({ buyerName: '', buyerPhone: '' })
   const [known, setKnown] = useState(null) // name the system filled in from the phone
   const [discount, setDiscount] = useState('')
-  const [paid, setPaid] = useState('') // empty = paid in full
-  const online = channel === 'ONLINE'
+  const [paid, setPaid] = useState('') // empty = paid in full; more than the total = cash handed over, the rest is change
+  const [done, setDone] = useState(null) // the last sale, shown while the next one starts
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
   const setPhone = async (phone) => {
     setBuyer((b) => ({ ...b, buyerPhone: phone }))
     setKnown(null)
@@ -302,24 +308,28 @@ function Counter({ preset, listings, productById, sales, onClose, onDone }) {
     const found = await api(`/api/shop-sales/buyer?phone=${phone}`).catch(() => null)
     if (found?.name) { setKnown(found); setBuyer((b) => (b.buyerPhone === phone ? { ...b, buyerName: found.name } : b)) }
   }
-  const [error, setError] = useState(null)
-  const [busy, setBusy] = useState(false)
 
   const name = (l) => productById.get(l.productId)?.name || `Product #${l.productId}`
-  const byId = new Map((listings.data || []).map((l) => [l.id, l]))
+  const all = listings.data || []
+  const byId = new Map(all.map((l) => [l.id, l]))
   const inCart = (id) => lines.find((x) => x.listingId === id)
-  const found = (listings.data || []).filter((l) => name(l).toLowerCase().includes(q.trim().toLowerCase()))
-  const gross = lines.reduce((s, x) => s + Number(x.quantity || 0) * Number(x.unitPrice || 0), 0)
-  const total = Math.max(gross - Number(discount || 0), 0)
-  const due = paid === '' ? 0 : Math.max(Math.round((total - Number(paid)) * 100) / 100, 0)
-  const needBuyer = online || due > 0 // a due goes on the customer's account, so we need who they are
-  const update = (id, patch) => setLines(lines.map((x) => (x.listingId === id ? { ...x, ...patch } : x)))
-  const add = (l) => {
-    const x = inCart(l.id)
-    if (x) update(l.id, { quantity: Math.min(Number(x.quantity) + 1, Number(l.stock)) })
-    else setLines([...lines, { listingId: l.id, quantity: 1, unitPrice: l.price ?? '' }])
-  }
+  const groups = [...new Map(all.map((l) => [groupOf(l).id, groupOf(l)])).values()].sort((a, b) => a.name.localeCompare(b.name))
+  const inGroup = all.filter((l) => String(groupOf(l).id) === group).sort((a, b) => name(a).localeCompare(name(b)))
+  const canAdd = (l) => Number(l.stock) > 0 && !(inCart(l.id) && Number(inCart(l.id).quantity) + 1 > Number(l.stock))
 
+  const gross = lines.reduce((s, x) => s + amountOf(x), 0)
+  const total = Math.max(gross - Number(discount || 0), 0)
+  const change = paid !== '' && Number(paid) > total ? Math.round((Number(paid) - total) * 100) / 100 : 0
+  const due = paid === '' || change > 0 ? 0 : Math.max(Math.round((total - Number(paid)) * 100) / 100, 0)
+  const needBuyer = due > 0 // a due goes on the customer's account, so we need who they are
+  const update = (id, patch) => setLines(lines.map((x) => (x.listingId === id ? { ...x, ...patch } : x)))
+  const add = (l, n = 1) => {
+    setDone(null)
+    const x = inCart(l.id)
+    const quantity = Math.min((x ? Number(x.quantity) : 0) + n, Number(l.stock))
+    if (x) update(l.id, { quantity })
+    else setLines([{ ...newLine(l), quantity }, ...lines])
+  }
   const submit = async (e) => {
     e.preventDefault()
     setError(null)
@@ -328,15 +338,20 @@ function Counter({ preset, listings, productById, sales, onClose, onDone }) {
       await api('/api/shop-sales', {
         method: 'POST',
         body: {
-          ...buyer, channel, paymentMethod: method, customerId: known?.customerId ?? null,
-          discount: Number(discount || 0), paid: paid === '' ? null : Number(paid),
-          items: lines.map((x) => ({ listingId: x.listingId, quantity: Number(x.quantity), unitPrice: Number(x.unitPrice) })),
+          ...buyer, channel: 'OFFLINE', paymentMethod: method, customerId: known?.customerId ?? null,
+          discount: Number(discount || 0), paid: paid === '' || change > 0 ? null : Number(paid),
+          items: lines.map((x) => ({ listingId: x.listingId, quantity: Number(x.quantity), unitPrice: Number(x.unitPrice), ...(x.weight != null ? { weight: Number(x.weight) } : {}) })),
         },
       })
-      onDone(due > 0 ? `Sale recorded: ${money(total)}, ${money(total - due)} paid, ${money(due)} on ${buyer.buyerName}'s due.` : `Sale recorded: ${money(total)} by ${METHOD_LABEL[method]}.`)
+      const msg = due > 0 ? `Sale recorded: ${money(total)}, ${money(total - due)} paid, ${money(due)} on ${buyer.buyerName}'s due.`
+        : `Sale recorded: ${money(total)} by ${METHOD_LABEL[method]}.${change > 0 ? ` Change ${money(change)}.` : ''}`
+      // stays open for the next customer
+      setDone(msg)
+      onDone(msg)
       setLines([])
       setDiscount('')
       setPaid('')
+      setMethod('CASH')
       setBuyer({ buyerName: '', buyerPhone: '' })
       setKnown(null)
       listings.reload()
@@ -348,194 +363,131 @@ function Counter({ preset, listings, productById, sales, onClose, onDone }) {
     }
   }
 
-  return (
-    <Drawer title="New sale" wide onClose={onClose} footer={(
-      <div className="space-y-2">
-        {lines.length > 0 && (
-          <div className="flex items-baseline justify-between">
-            <span className="text-sm text-muted">{lines.length} {lines.length === 1 ? 'item' : 'items'} · {due > 0 ? <span className="num font-semibold text-ink">due {money(due)}</span> : METHOD_LABEL[method]}</span>
-            <span className="num text-xl font-semibold">{money(total)}</span>
-          </div>
+  // Group first, then one of its products: picking a product puts it in the sale and leaves Product empty for the next
+  const finder = (
+    <section aria-label="Products" className="grid grid-cols-2 gap-2">
+      <Picker label="Group" value={group} onChange={setGroup} options={groups.map((c) => ({ value: String(c.id), label: c.name }))} />
+      <Picker label="Product" value="" disabled={!group} placeholder={group ? 'Select' : 'Group first'}
+              onChange={(id) => add(byId.get(Number(id)))}
+              options={inGroup.filter(canAdd).map((l) => ({ value: String(l.id), label: name(l),
+                hint: `${l.price == null ? '' : `${money(l.price)}${per(l.priceUnit || l.unit)} · `}${qty(Number(l.stock) - Number(inCart(l.id)?.quantity || 0), l.unit)}` }))} />
+    </section>
+  )
+
+  const cart = (
+    <section aria-label="Items" className="space-y-3">
+      {lines.length === 0
+        ? <p className="rounded-lg border border-dashed border-line px-3 py-6 text-center text-sm text-muted">No items</p>
+        : (
+          <ul className="divide-y divide-line rounded-lg border border-line">
+            {lines.map((x) => {
+              const l = byId.get(x.listingId)
+              return (
+                <li key={x.listingId} className="space-y-1.5 px-3 py-2">
+                  <div className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{l ? name(l) : `Listing #${x.listingId}`}</span>
+                    <span className="num text-sm font-semibold">{money(amountOf(x))}</span>
+                    <button type="button" className="-mr-1.5 inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-brand-50 hover:text-ink"
+                            aria-label={`Remove ${l ? name(l) : 'item'}`} onClick={() => setLines(lines.filter((y) => y !== x))}>
+                      <X className="size-4" aria-hidden />
+                    </button>
+                  </div>
+                  <div className={`grid grid-cols-2 items-end gap-2 ${x.weight != null ? 'sm:grid-cols-3' : ''}`}>
+                    <div className="flex h-10 items-center rounded-lg border border-line">
+                      <button type="button" className="inline-flex size-9 shrink-0 items-center justify-center" aria-label="One less"
+                              disabled={Number(x.quantity) <= 1} onClick={() => update(x.listingId, { quantity: Number(x.quantity) - 1 })}>
+                        <Minus className="size-4" aria-hidden />
+                      </button>
+                      <input className="num w-full min-w-0 bg-transparent text-center text-sm outline-none" type="number" inputMode="decimal" step={isLoose(l?.unit) ? '0.001' : '1'} min={isLoose(l?.unit) ? '0.001' : '1'} max={l?.stock} required
+                             aria-label={`Quantity in ${l ? UNITS[l.unit][1] : 'units'}`} value={x.quantity} onChange={(e) => update(x.listingId, { quantity: e.target.value })} />
+                      <button type="button" className="inline-flex size-9 shrink-0 items-center justify-center" aria-label="One more"
+                              disabled={l && Number(x.quantity) + 1 > Number(l.stock)} onClick={() => update(x.listingId, { quantity: Number(x.quantity) + 1 })}>
+                        <Plus className="size-4" aria-hidden />
+                      </button>
+                    </div>
+                    {x.weight != null && (
+                      <Field label="Weight" suffix={UNITS[l?.priceUnit || 'KG'][0]}>
+                        <input className="input num" type="number" inputMode="decimal" min="0.001" step="0.001" required placeholder="0" autoFocus={x.weight === ''} value={x.weight}
+                               onChange={(e) => update(x.listingId, { weight: e.target.value })} />
+                      </Field>
+                    )}
+                    <Field label="Price" prefix="৳" suffix={l ? per(l.priceUnit || l.unit) : ''}>
+                      <input className="input num" type="number" inputMode="decimal" min="0" step="0.01" required value={x.unitPrice}
+                             onChange={(e) => update(x.listingId, { unitPrice: e.target.value })} />
+                    </Field>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
         )}
+
+      {lines.length > 0 && (
+        <>
+          <div className="grid grid-cols-3 gap-1 rounded-lg border border-line p-0.5 sm:grid-cols-6" role="group" aria-label="Paid by">
+            {METHODS.map(([id, text]) => (
+              <button key={id} type="button" aria-pressed={method === id} onClick={() => setMethod(id)}
+                      className={`min-h-9 rounded-md text-xs font-medium ${method === id ? 'bg-ink text-white' : 'text-muted hover:text-ink'}`}>{text}</button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Discount" prefix="৳">
+              <input className="input num" type="number" inputMode="decimal" min="0" max={gross} step="0.01" placeholder="0" value={discount} onChange={(e) => setDiscount(e.target.value)} />
+            </Field>
+            <Field label="Paid" prefix="৳">
+              <input className="input num" type="number" inputMode="decimal" min="0" step="0.01" placeholder={String(Math.round(total * 100) / 100)}
+                     value={paid} onChange={(e) => setPaid(e.target.value)} />
+            </Field>
+          </div>
+          {change > 0 && <p className="num -mt-1 text-sm font-semibold">Change {money(change)}</p>}
+
+          <details className="rounded-lg border border-line px-3" open={needBuyer || !!buyer.buyerPhone || undefined}>
+            <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+              <UserRound className="size-4 text-muted" aria-hidden />
+              <span className="min-w-0 flex-1 truncate">{buyer.buyerName || 'Walk-in customer'}</span>
+              {needBuyer && !buyer.buyerName && <span className="text-xs font-semibold">Required</span>}
+              <ChevronDown className="size-4 text-muted" aria-hidden />
+            </summary>
+            <div className="space-y-2 pb-3">
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="Phone">
+                  <input className="input num" type="tel" inputMode="numeric" pattern="01[3-9][0-9]{8}" placeholder="01XXXXXXXXX" autoComplete="off"
+                         required={needBuyer} value={buyer.buyerPhone} onChange={(e) => setPhone(localPhone(e.target.value))} />
+                </Field>
+                <Field label="Name">
+                  <input className="input" maxLength={100} autoComplete="off" required={needBuyer} value={buyer.buyerName}
+                         onChange={(e) => { setKnown(null); setBuyer({ ...buyer, buyerName: e.target.value }) }} />
+                </Field>
+              </div>
+              {known && <p className="hint -mt-1">{known.customerId ? 'Your customer' : known.registered ? 'Registered customer' : 'Bought here before'}</p>}
+              {due > 0 && <p className="hint -mt-1">Phone and name are required to leave a due.</p>}
+            </div>
+          </details>
+        </>
+      )}
+    </section>
+  )
+
+  return (
+    <Drawer title="New sale" full onClose={onClose} footer={(
+      <div className="mx-auto max-w-xl space-y-2">
+        <div className="flex items-baseline justify-between">
+          <span className="text-sm text-muted">
+            {lines.length ? <>{lines.length} {lines.length === 1 ? 'item' : 'items'} · {due > 0 ? <span className="num font-semibold text-ink">due {money(due)}</span> : METHOD_LABEL[method]}</> : ' '}
+          </span>
+          <span className="num text-xl font-semibold">{money(total)}</span>
+        </div>
         <ErrorMsg error={error} />
         <button form="sale-form" className="btn w-full" disabled={busy || lines.length === 0}>{busy ? 'Saving…' : 'Record sale'}</button>
       </div>
     )}>
-      <form id="sale-form" onSubmit={submit} className="divide-y divide-line" aria-label="New sale">
+      <form id="sale-form" onSubmit={submit} className="mx-auto max-w-xl space-y-3" aria-label="New sale">
+        <Success>{done}</Success>
         <ErrorMsg error={listings.error || sales.error} />
-        {preset && <SellingInfo listing={byId.get(preset.id) || preset} product={productById.get(preset.productId)} />}
-        <FormSection icon={UserRound} title="Buyer"
-                     aside={<Segmented label="Sale type" value={channel} onChange={setChannel} options={[['OFFLINE', 'Offline'], ['ONLINE', 'Online']]} />}>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Phone">
-              <input className="input num" type="tel" inputMode="numeric" pattern="01[3-9][0-9]{8}" maxLength={11} placeholder="01XXXXXXXXX" autoComplete="off"
-                     required={needBuyer} value={buyer.buyerPhone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))} />
-            </Field>
-            <Field label="Name">
-              <input className="input" maxLength={100} autoComplete="off" required={needBuyer} placeholder={needBuyer ? '' : 'Walk-in'} value={buyer.buyerName}
-                     onChange={(e) => { setKnown(null); setBuyer({ ...buyer, buyerName: e.target.value }) }} />
-            </Field>
-          </div>
-          {known && <p className="hint -mt-1.5">{known.customerId ? 'Your customer' : known.registered ? 'Registered customer' : 'Bought here before'}</p>}
-        </FormSection>
-
-        <FormSection icon={Package} title="Products">
-          <div className="overflow-hidden rounded-lg border border-line">
-            <label className="flex items-center gap-2 border-b border-line px-3">
-              <Search className="size-4 shrink-0 text-muted" aria-hidden />
-              <span className="sr-only">Find a product</span>
-              <input className="min-h-11 w-full bg-transparent text-[15px] outline-none" type="search" placeholder="Search…" autoComplete="off"
-                     value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} />
-            </label>
-            {listings.data && found.length === 0 && <p className="px-3 py-4 text-center text-sm text-muted">{listings.data.length ? 'No match' : 'No stock yet'}</p>}
-            <ul className="max-h-56 divide-y divide-line overflow-y-auto">
-              {found.map((l) => {
-                const x = inCart(l.id)
-                const full = Number(l.stock) === 0 || (x && Number(x.quantity) >= Number(l.stock))
-                return (
-                  <li key={l.id}>
-                    <button type="button" disabled={full} onClick={() => add(l)}
-                            className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left hover:bg-brand-50 disabled:opacity-50">
-                      <ProductImage src={productById.get(l.productId)?.imageUrl} small className="size-9 shrink-0 rounded-md" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{name(l)}</span>
-                        <span className="num block text-xs text-muted">{priceText(l)} · {Number(l.stock) === 0 ? 'Out' : `${qty(l.stock, l.unit)} left`}</span>
-                      </span>
-                      {x ? <span className="num badge bg-ink text-white">{x.quantity}</span> : <Plus className="size-4 text-muted" aria-hidden />}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        </FormSection>
-
-        {lines.length > 0 && (
-          <FormSection icon={Receipt} title="Items">
-            <ul className="space-y-3">
-              {lines.map((x) => {
-                const l = byId.get(x.listingId)
-                return (
-                  <li key={x.listingId} className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium">{l ? name(l) : `Listing #${x.listingId}`}</span>
-                      <span className="num text-sm font-semibold">{money(Number(x.quantity || 0) * Number(x.unitPrice || 0))}</span>
-                      <button type="button" className="-mr-2 inline-flex size-9 items-center justify-center rounded-lg text-muted hover:bg-brand-50"
-                              aria-label="Remove from sale" onClick={() => setLines(lines.filter((y) => y !== x))}>
-                        <X className="size-4" aria-hidden />
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-2 items-end gap-2">
-                      <div className="flex h-11 items-center rounded-lg border border-line">
-                        <button type="button" className="inline-flex size-11 shrink-0 items-center justify-center" aria-label="One less"
-                                disabled={Number(x.quantity) <= 1} onClick={() => update(x.listingId, { quantity: Number(x.quantity) - 1 })}>
-                          <Minus className="size-4" aria-hidden />
-                        </button>
-                        <input className="num w-full min-w-0 bg-transparent text-center outline-none" type="number" inputMode="decimal" step={isLoose(l?.unit) ? '0.001' : '1'} min={isLoose(l?.unit) ? '0.001' : '1'} max={l?.stock} required
-                               aria-label={`Quantity in ${l ? UNITS[l.unit][1] : 'units'}`} value={x.quantity} onChange={(e) => update(x.listingId, { quantity: e.target.value })} />
-                        <button type="button" className="inline-flex size-11 shrink-0 items-center justify-center" aria-label="One more"
-                                disabled={l && Number(x.quantity) + 1 > Number(l.stock)} onClick={() => update(x.listingId, { quantity: Number(x.quantity) + 1 })}>
-                          <Plus className="size-4" aria-hidden />
-                        </button>
-                      </div>
-                      <Field label="Price" prefix="৳" suffix={l ? per(l.unit) : ''}>
-                        <input className="input num" type="number" inputMode="decimal" min="0" step="0.01" required value={x.unitPrice}
-                               onChange={(e) => update(x.listingId, { unitPrice: e.target.value })} />
-                      </Field>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          </FormSection>
-        )}
-
-        {lines.length > 0 && (
-          <FormSection icon={Banknote} title="Payment">
-            <div className="grid grid-cols-3 gap-1 rounded-lg border border-line p-0.5 sm:grid-cols-6" role="group" aria-label="Paid by">
-              {METHODS.map(([id, text]) => (
-                <button key={id} type="button" aria-pressed={method === id} onClick={() => setMethod(id)}
-                        className={`min-h-10 rounded-md text-xs font-medium sm:text-sm ${method === id ? 'bg-ink text-white' : 'text-muted hover:text-ink'}`}>{text}</button>
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="Discount" prefix="৳">
-                <input className="input num" type="number" inputMode="decimal" min="0" max={gross} step="0.01" placeholder="0" value={discount} onChange={(e) => setDiscount(e.target.value)} />
-              </Field>
-              <Field label="Paid" prefix="৳">
-                <input className="input num" type="number" inputMode="decimal" min="0" max={total} step="0.01" placeholder={String(Math.round(total * 100) / 100)}
-                       value={paid} onChange={(e) => setPaid(e.target.value)} />
-              </Field>
-            </div>
-            {due > 0 && <p className="hint -mt-1.5">Phone and name are required to leave a due.</p>}
-          </FormSection>
-        )}
+        {finder}
+        {cart}
       </form>
     </Drawer>
-  )
-}
-
-/** What the seller is about to sell: price, average cost, stock, and the shipments it came in. */
-function SellingInfo({ listing: l, product }) {
-  const purchases = useLoad(() => api('/api/books/purchases'))
-  const came = (purchases.data || []).flatMap((v) => v.items.filter((i) => i.listingId === l.id).map((i) => ({ ...i, purchase: v.purchase, shipment: shipmentName(v) })))
-    .filter((i) => Number(i.remaining) > 0).reverse().slice(0, 3) // oldest first: it sells next
-  const m = pct(l.costPrice, l.price)
-  return (
-    <section aria-label="Product" className="space-y-2 pb-3">
-      <div className="flex items-center gap-3">
-        <ProductImage src={product?.imageUrl} className="size-16 shrink-0 rounded-lg ring-1 ring-line" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{product?.name}</p>
-          <p className="num text-sm"><span className="font-semibold">{priceText(l)}</span> <span className="text-muted">· {qty(l.stock, l.unit)} in stock</span></p>
-          <p className="num text-xs text-muted">Avg cost {l.costPrice == null ? '–' : `${money(l.costPrice)}${per(l.unit)}`}{m != null && ` · ${m}% margin`}</p>
-        </div>
-      </div>
-      {came.length > 0 && (
-        <ul className="divide-y divide-line rounded-lg bg-cotton text-xs">
-          {came.map((i) => (
-            <li key={i.id} className="num flex items-baseline gap-2 px-3 py-1.5">
-              <span className="truncate font-semibold">{i.shipment}</span>
-              {i.expiresOn && <span className={daysLeft(i.expiresOn) <= EXPIRY_SOON ? 'shrink-0 font-semibold' : 'shrink-0 text-muted'}>{expiryText(i.expiresOn)}</span>}
-              <span className="ml-auto shrink-0">{qty(i.remaining, i.unit)} left × {money(i.unitCost)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  )
-}
-
-/** A small dropdown card under its button: All products, then each product the shop holds. */
-function ProductFilter({ value, onChange, choices }) {
-  const [open, setOpen] = useState(false)
-  const label = choices.find(([id]) => id === value)?.[1] || 'All products'
-  const pick = (id) => { onChange(id); setOpen(false) }
-  return (
-    <div className="relative max-w-[45%] shrink-0">
-      <button type="button" onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} aria-label={`Show: ${label}`}
-              className={`flex h-10 w-full items-center gap-1.5 rounded-lg border px-3 text-sm font-medium ${value ? 'border-ink bg-ink text-white' : 'border-line bg-white'}`}>
-        <span className="truncate">{label}</span>
-        <ChevronDown className={`size-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
-      </button>
-      {open && (
-        <>
-          <button type="button" className="fixed inset-0 z-20 cursor-default" aria-label="Close filter" tabIndex={-1} onClick={() => setOpen(false)} />
-          <ul role="menu" aria-label="Show product" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
-              className="absolute top-12 right-0 z-30 max-h-72 w-48 overflow-y-auto rounded-xl bg-white p-1 shadow-[0_8px_24px_rgb(0_0_0/0.18)] ring-1 ring-line">
-            {[['', 'All products'], ...choices].map(([id, text], n) => (
-              <li key={id || 'all'} role="none">
-                <button type="button" role="menuitemradio" aria-checked={value === id} autoFocus={n === 0} onClick={() => pick(id)}
-                        className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-brand-50 focus-visible:bg-brand-50 ${value === id ? 'font-semibold' : ''}`}>
-                  <span className="min-w-0 flex-1 truncate">{text}</span>
-                  {value === id && <Check className="size-4 shrink-0" aria-hidden />}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
   )
 }
 
@@ -561,7 +513,7 @@ function Varieties({ title, items, productById, onSell, onRestock, onClose }) {
                 </span>
                 {!out && <span className="badge shrink-0 bg-ink text-white">Sell</span>}
               </button>
-              <button type="button" className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink"
+              <button type="button" className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink"
                       aria-label={`Add stock or edit ${p?.name}`} onClick={() => onRestock(l)}><PackagePlus className="size-4" aria-hidden /></button>
             </li>
           )
@@ -571,12 +523,15 @@ function Varieties({ title, items, productById, onSell, onRestock, onClose }) {
   )
 }
 
-/** A receipt (shop sale) or invoice (online order) to print or save as PDF: only this slip goes on paper. */
-function Slip({ shop, title, number, at, buyer, address, lines, discount, total, paid, method, onClose }) {
+/** A receipt to print or save as PDF: only this slip goes on paper. */
+function Slip({ shop, title, number, at, buyer, address, lines, discount, total, paid, method, onVoid, voiding, onClose }) {
   const due = Number(total) - Number(paid ?? total)
   return (
-    <Drawer title={`${title} #${number}`} onClose={onClose} footer={(
-      <button type="button" className="btn w-full" onClick={() => window.print()}><Printer className="size-4" aria-hidden /> Print</button>
+    <Drawer title={title} onClose={onClose} footer={(
+      <div className="flex gap-2">
+        {onVoid && <button type="button" className="btn-quiet flex-1" disabled={voiding} onClick={onVoid}>{voiding ? 'Voiding…' : 'Void sale'}</button>}
+        <button type="button" className="btn flex-1" onClick={() => window.print()}><Printer className="size-4" aria-hidden /> Print</button>
+      </div>
     )}>
       <div className="print-area space-y-3 text-sm">
         <div>
@@ -617,32 +572,25 @@ function Slip({ shop, title, number, at, buyer, address, lines, discount, total,
   )
 }
 
-/** Every sale, both channels: shop sales (voidable) and online orders. */
-function SalesLog({ shop, sales, orders, listings, done, onNew }) {
-  const [channel, setChannel] = useState('all')
+/** Every shop sale (voidable), newest first. */
+function SalesLog({ shop, sales, listings, done, onNew }) {
   const [slip, setSlip] = useState(null) // the shop sale whose receipt is open
   const [voiding, setVoiding] = useState(null)
   const [error, setError] = useState(null)
-  const everything = [
-    ...(sales.data || []).map(({ sale, items }) => ({
-      key: `s${sale.id}`, at: sale.createdAt, total: sale.total, items, shop: true, sale, done: !sale.voidedAt,
-      meta: `${sale.channel === 'ONLINE' ? 'Online buyer' : 'In shop'} · ${METHOD_LABEL[sale.paymentMethod]}${sale.buyerName ? ` · ${sale.buyerName}` : ''}${Number(sale.total) > Number(sale.paid) ? ` · due ${money(sale.total - sale.paid)}` : ''}${sale.voidedAt ? ' · Voided' : ''}`,
-    })),
-    ...(orders.data || []).map(({ order, items, customer }) => ({
-      key: `o${order.id}`, at: order.createdAt, total: order.total, items, status: order.status, done: order.status !== 'CANCELLED',
-      meta: `Online #${order.id}${customer?.name ? ` · ${customer.name}` : ''}`,
-    })),
-  ].sort((a, b) => new Date(b.at) - new Date(a.at))
-  const rows = everything.filter((r) => channel === 'all' || (channel === 'shop') === !!r.shop)
-  const todays = everything.filter((r) => r.done && isToday(r.at))
-  const sum = (list) => list.reduce((n, r) => n + Number(r.total), 0)
+  const rows = (sales.data || []).map(({ sale, items }) => ({
+      key: `s${sale.id}`, at: sale.createdAt, total: sale.total, paid: sale.paid, items, shop: true, sale, done: !sale.voidedAt,
+      meta: `${METHOD_LABEL[sale.paymentMethod]}${sale.buyerName ? ` · ${sale.buyerName}` : ''}${Number(sale.total) > Number(sale.paid) ? ` · due ${money(sale.total - sale.paid)}` : ''}${sale.voidedAt ? ' · Voided' : ''}`,
+    })).sort((a, b) => new Date(b.at) - new Date(a.at))
+  const todays = rows.filter((r) => r.done && isToday(r.at))
+  const sum = (list, k = 'total') => list.reduce((n, r) => n + Number(r[k]), 0)
 
   const voidSale = async (sale) => {
-    if (!window.confirm(`Void shop sale #${sale.id} (${money(sale.total)})? Its stock goes back.`)) return
+    if (!window.confirm(`Void sale #${sale.id} (${money(sale.total)})? Its stock goes back.`)) return
     setVoiding(sale.id)
     setError(null)
     try {
       await api(`/api/shop-sales/${sale.id}/void`, { method: 'POST' })
+      setSlip(null)
       listings.reload()
       sales.reload()
     } catch (err) {
@@ -661,38 +609,29 @@ function SalesLog({ shop, sales, orders, listings, done, onNew }) {
     <Fab label="Sale" onClick={onNew} />
     {/* Today at a glance (tradebazaar's Today panel) */}
     <section className="panel grid grid-cols-3 divide-x divide-line py-3 text-center" aria-label="Today">
-      {[['Today', sum(todays)], ['In shop', sum(todays.filter((r) => r.shop))], ['Online', sum(todays.filter((r) => !r.shop))]].map(([label, value], i) => (
+      {[['Today', sum(todays)], ['Received', sum(todays, 'paid')], ['Due', sum(todays) - sum(todays, 'paid')]].map(([label, value], i) => (
         <div key={label} className="min-w-0 px-2">
           <p className="text-xs text-muted">{label}{i === 0 && <span className="num"> · {todays.length}</span>}</p>
-          <p className={`num truncate font-semibold ${i === 0 ? 'text-lg' : 'text-[15px]'}`}>{money(value)}</p>
+          <p className={`num truncate font-semibold ${i === 0 ? 'text-lg' : 'text-sm'}`}>{money(value)}</p>
         </div>
       ))}
     </section>
-    <section className="panel" aria-labelledby="sales-log">
-      <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
-        <h2 id="sales-log" className="mr-auto text-sm font-semibold">All sales</h2>
-        <Segmented label="Sales channel" value={channel} onChange={setChannel} options={CHANNELS} />
-      </div>
-      <ErrorMsg error={error || orders.error} />
-      {sales.data && orders.data && rows.length === 0 && <Empty icon={Receipt} title="No sales yet" />}
-      <ul className="max-h-[32rem] divide-y divide-line overflow-y-auto">
+    <ErrorMsg error={error || sales.error} />
+    <section className="panel" aria-label="Sales">
+      {sales.data && rows.length === 0 && <Empty icon={Receipt} title="No sales yet" />}
+      {/* tap a sale for its receipt: print or void it there */}
+      <ul className="divide-y divide-line">
         {rows.slice(0, 100).map((r) => (
-          <li key={r.key} className={`flex items-center gap-3 px-4 py-2.5 ${r.done ? '' : 'text-muted'}`}>
+          <li key={r.key}>
+           <button type="button" onClick={() => setSlip(r)} aria-label={`Sale #${r.sale.id}, ${money(r.total)}`}
+                   className={`flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-brand-50 ${r.done ? '' : 'text-muted'}`}>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">{r.items.map((i) => (i.unit ? `${qty(i.quantity, i.unit)} ${i.productName}` : `${i.quantity} × ${i.productName}`)).join(', ')}</span>
+              <span className="block truncate text-sm font-medium">{r.items.map((i) => (i.unit ? `${qty(i.quantity, i.unit)}${i.weight != null ? ` (${qty(i.weight, i.priceUnit)})` : ''} ${i.productName}` : `${i.quantity} × ${i.productName}`)).join(', ')}</span>
               <span className="block truncate text-xs text-muted">{r.meta} · {timeAgo(r.at)}</span>
             </span>
-            {r.status && <StatusBadge status={r.status} />}
             <span className={`num text-sm font-semibold ${r.done ? '' : 'line-through'}`}>{money(r.total)}</span>
-            {r.shop && r.done && (
-              <button type="button" className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink"
-                      aria-label={`Receipt for sale #${r.sale.id}`} onClick={() => setSlip(r)}><Printer className="size-4" aria-hidden /></button>
-            )}
-            {r.shop && r.done && (
-              <button className="min-h-11 rounded-lg px-2 text-sm font-medium text-muted hover:bg-brand-50 hover:text-ink" disabled={voiding === r.sale.id} onClick={() => voidSale(r.sale)}>
-                {voiding === r.sale.id ? 'Voiding…' : 'Void'}
-              </button>
-            )}
+            <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
+           </button>
           </li>
         ))}
       </ul>
@@ -700,150 +639,11 @@ function SalesLog({ shop, sales, orders, listings, done, onNew }) {
     {slip && (
       <Slip shop={shop} title="Receipt" number={slip.sale.id} at={slip.sale.createdAt} onClose={() => setSlip(null)}
             buyer={[slip.sale.buyerName, slip.sale.buyerPhone].filter(Boolean).join(' · ')}
-            lines={slip.items.map((i) => ({ name: i.productName, qty: qty(i.quantity, i.unit), unitPrice: i.unitPrice, amount: Number(i.quantity) * Number(i.unitPrice) }))}
-            discount={slip.sale.discount} total={slip.sale.total} paid={slip.sale.paid} method={METHOD_LABEL[slip.sale.paymentMethod]} />
+            lines={slip.items.map((i) => ({ name: i.productName, qty: i.weight != null ? `${qty(i.quantity, i.unit)} · ${qty(i.weight, i.priceUnit)}` : qty(i.quantity, i.unit), unitPrice: i.unitPrice, amount: amountOf(i) }))}
+            discount={slip.sale.discount} total={slip.sale.total} paid={slip.sale.paid} method={METHOD_LABEL[slip.sale.paymentMethod]}
+            onVoid={slip.done ? () => voidSale(slip.sale) : null} voiding={voiding === slip.sale.id} />
     )}
     </div>
-  )
-}
-
-// ---------------------------------------------------------------- orders
-
-function SellerOrders({ shop, orders, productOfListing, onStockChange }) {
-  const [filter, setFilter] = useState('open')
-  const [slip, setSlip] = useState(null) // the order whose invoice is open
-  const [q, setQ] = useState('')
-  const [error, setError] = useState(null)
-  const [busyId, setBusyId] = useState(null)
-  const [stitched, setStitched] = useState(null) // {id, index}: segment to animate after an advance
-
-  const move = async (id, status) => {
-    if (status === 'CANCELLED' && !confirm(`Cancel order #${id}? The stock goes back to your products.`)) return
-    setError(null)
-    setBusyId(id)
-    try {
-      await api(`/api/orders/${id}/status`, { method: 'POST', body: { status } })
-      if (status !== 'CANCELLED') setStitched({ id, index: STEP_OF[status] - 2 })
-      await orders.reload()
-      if (status === 'CANCELLED') onStockChange()
-    } catch (err) {
-      setError(err)
-    } finally {
-      setBusyId(null)
-    }
-  }
-
-  const all = orders.data || []
-  const FILTERS = [
-    ['open', 'Open', (o) => NEXT[o.status]],
-    ['delivered', 'Delivered', (o) => o.status === 'DELIVERED'],
-    ['cancelled', 'Cancelled', (o) => o.status === 'CANCELLED'],
-    ['all', 'All', () => true],
-  ]
-  const test = FILTERS.find(([id]) => id === filter)[2]
-  const needle = q.trim().toLowerCase()
-  const matches = ({ order, customer }) => !needle || String(order.id).includes(needle.replace('#', ''))
-    || customer?.name?.toLowerCase().includes(needle) || customer?.phone?.includes(needle)
-  // An order the seller just advanced stays visible until they change filter or refresh, so the new stitch is seen.
-  const list = all.filter((d) => (test(d.order) || d.order.id === stitched?.id) && matches(d))
-
-  return (
-    <section className="space-y-3" aria-labelledby="orders-heading">
-      <SectionHead title="Orders">
-        <button className="btn-quiet" onClick={() => { setStitched(null); orders.reload() }} disabled={orders.loading} aria-label="Refresh orders">
-          <RefreshCw className={`size-4 ${orders.loading ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden />
-          <span className="hidden sm:inline">{orders.loading ? 'Refreshing…' : 'Refresh'}</span>
-        </button>
-      </SectionHead>
-      <h2 id="orders-heading" className="sr-only">Orders</h2>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <Segmented label="Filter orders" value={filter} onChange={(id) => { setStitched(null); setFilter(id) }}
-                   options={FILTERS.map(([id, label, t]) => [id, label, all.filter(({ order }) => t(order)).length])} />
-        <div className="relative sm:ml-auto sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <input className="input pl-9" type="search" autoComplete="off" aria-label="Search orders" placeholder="Order #, name or phone…" value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
-      </div>
-      <ErrorMsg error={orders.error || error} />
-
-      <div className="panel divide-y divide-line">
-        {orders.data && list.length === 0 && (
-          <Empty icon={Inbox} title={filter === 'open' && !needle ? 'No orders waiting' : 'Nothing here'}>
-            {filter === 'open' && !needle ? 'New orders show up here. Keep your stock up to date so nearby customers can find you.' : 'Try another filter or search.'}
-          </Empty>
-        )}
-        {list.map(({ order, items, payment, customer: buyer, claim }) => {
-          const next = NEXT[order.status]
-          const customer = order.recipientPhone ? { name: order.recipientName, phone: order.recipientPhone } : buyer
-          return (
-            <article key={order.id} className="grid gap-3 p-4 md:grid-cols-[1fr_auto]">
-              <div className="min-w-0 space-y-2.5">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <h3 className="num text-[15px] font-semibold">#{order.id}</h3>
-                  <StatusBadge status={order.status} />
-                  <PayBadge payment={payment} />
-                  {claim && <span className="badge bg-white text-ink ring-1 ring-ink">Claim {CLAIM_LABEL[claim.status]}</span>}
-                  <span className="text-xs text-muted">{timeAgo(order.createdAt)}</span>
-                </div>
-                {claim && (
-                  <p className="rounded-lg bg-cotton px-3 py-2 text-sm">
-                    <span className="font-semibold">Customer reported a problem:</span> {claim.details}
-                    {claim.resolutionNote && <span className="block text-muted">Decision: {claim.resolutionNote}</span>}
-                  </p>
-                )}
-                <ul className="space-y-1.5">
-                  {items.map((i) => {
-                    const p = productOfListing(i.listingId)
-                    return (
-                      <li key={i.id} className="flex items-center gap-2.5">
-                        <ProductImage src={p.imageUrl} small className="size-10 shrink-0 rounded-lg" />
-                        <span className="min-w-0 text-sm">
-                          <span className="block truncate font-medium">{p.name}</span>
-                          <span className="num text-xs text-muted">{i.quantity} × {money(i.unitPrice)}</span>
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                  {customer && (
-                    <a href={`tel:${customer.phone}`} className="inline-flex min-h-9 items-center gap-1.5 font-medium">
-                      <Phone className="size-3.5" aria-hidden /> {customer.name} <span className="num text-muted">{customer.phone}</span>
-                    </a>
-                  )}
-                  <span className="flex items-start gap-1.5 text-muted"><MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden /> {order.deliveryAddress}</span>
-                </div>
-                <div className="max-w-sm">
-                  <StitchTrail steps={ORDER_STEPS} done={STEP_OF[order.status]} cancelled={order.status === 'CANCELLED'} tone={order.status === 'DELIVERED' ? 'leaf' : 'madder'}
-                               animateIndex={stitched?.id === order.id ? stitched.index : -1} />
-                </div>
-              </div>
-              <div className="flex items-center justify-between gap-3 md:flex-col md:items-end md:justify-start">
-                <p className="num text-base font-semibold">{money(order.total)}<span className="block text-right text-xs font-normal text-muted">Cash on delivery</span></p>
-                <div className="flex items-center gap-1.5">
-                  <button type="button" className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink"
-                          aria-label={`Invoice for order #${order.id}`} onClick={() => setSlip({ order, items, customer })}><Printer className="size-4" aria-hidden /></button>
-                  {next && CANCELLABLE.includes(order.status) && (
-                    <button className="btn-danger" onClick={() => move(order.id, 'CANCELLED')} disabled={busyId === order.id}>Cancel</button>
-                  )}
-                  {next && (
-                    <button className="btn" onClick={() => move(order.id, next)} disabled={busyId === order.id}>
-                      {busyId === order.id ? 'Saving…' : NEXT_LABEL[next]}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </article>
-          )
-        })}
-      </div>
-      {slip && (
-        <Slip shop={shop} title="Invoice" number={slip.order.id} at={slip.order.createdAt} onClose={() => setSlip(null)}
-              buyer={slip.customer && [slip.customer.name, slip.customer.phone].filter(Boolean).join(' · ')} address={slip.order.deliveryAddress}
-              lines={slip.items.map((i) => ({ name: productOfListing(i.listingId).name, qty: i.quantity, unitPrice: i.unitPrice, amount: Number(i.quantity) * Number(i.unitPrice) }))}
-              total={slip.order.total} method="Cash on delivery" />
-      )}
-    </section>
   )
 }
 
@@ -851,9 +651,9 @@ function SellerOrders({ shop, orders, productOfListing, onStockChange }) {
 
 
 /** Everything the shop holds: totals at cost and at price, and each product's stock. */
-function Inventory({ listings, productById, go, onSell }) {
+function Inventory({ listings, productById, groupOf, go, onSell }) {
   const [q, setQ] = useState('')
-  const [only, setOnly] = useState('') // one product (with all its varieties), or '' for all
+  const [only, setOnly] = useState('') // one product group (Grocery…), or '' for all
   const [group, setGroup] = useState(null) // the product whose varieties are open
   const all = listings.data || []
   const batches = useLoad(() => api('/api/listings/me/batches'), [listings.data])
@@ -861,23 +661,47 @@ function Inventory({ listings, productById, go, onSell }) {
   const name = (l) => productById.get(l.productId)?.name || `Product #${l.productId}`
   // a variety sits under its product: হিমসাগর and ল্যাংড়া both open আম
   const parentOf = (l) => productById.get(l.productId)?.parentId ?? l.productId
-  const shown = all.filter((l) => (!only || String(parentOf(l)) === only) && name(l).toLowerCase().includes(q.trim().toLowerCase()))
-  const productIds = [...new Set(all.map(parentOf))]
-  const groups = []
+  const shown = all.filter((l) => (!only || String(groupOf(l).id) === only) && name(l).toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((a, b) => groupOf(a).name.localeCompare(groupOf(b).name) || name(a).localeCompare(name(b)))
+  // product groups (Grocery, Snacks…), each holding its products; a product's varieties share one tile
+  const sections = []
   for (const l of shown) {
-    const g = groups.find((x) => x.id === parentOf(l))
+    const c = groupOf(l)
+    let sec = sections.find((x) => x.id === c.id)
+    if (!sec) sections.push(sec = { id: c.id, name: c.name, imageUrl: c.imageUrl, items: [], groups: [] })
+    sec.items.push(l)
+    const g = sec.groups.find((x) => x.id === parentOf(l))
     if (g) g.items.push(l)
-    else groups.push({ id: parentOf(l), items: [l] })
+    else sec.groups.push({ id: parentOf(l), items: [l] })
   }
   const groupName = (id) => productById.get(id)?.name || `Product #${id}`
-  const choices = productIds.map((id) => [String(id), groupName(id)]).sort((a, b) => a[1].localeCompare(b[1]))
   const open = group != null && all.filter((l) => parentOf(l) === group)
+  const cards = !only && !q.trim() // home opens on group cards; tap one to see its products
+  // only groups with something to sell; an all-sold-out group comes back once restocked (search still finds its products)
+  const stocked = sections.filter((sec) => sec.items.some((l) => Number(l.stock) > 0))
+  const openGroup = sections.find((sec) => String(sec.id) === only)
+  const tile = (sec) => {
+    const count = sec.items.length
+    const out = count - sec.items.filter((l) => Number(l.stock) > 0).length
+    // the group's own combined photo (as on the shop home page), else one of its products
+    const photo = sec.imageUrl || sec.groups.map((g) => productById.get(g.id)?.imageUrl || productById.get(g.items[0].productId)?.imageUrl).find(Boolean)
+    return (
+      <li key={sec.id}>
+        <button type="button" onClick={() => setOnly(String(sec.id))} aria-label={`Open ${sec.name}`}
+                className="group block w-full overflow-hidden rounded-xl border border-line bg-white text-left transition-colors hover:border-ink focus-visible:border-ink">
+          <ProductImage src={photo} className="aspect-square w-full" />
+          <span className="block border-t border-line px-2.5 py-2">
+            <span className="block truncate text-sm leading-5 font-semibold">{sec.name}</span>
+            <span className="num block truncate text-xs text-muted">{count} {count === 1 ? 'product' : 'products'}{out ? ` · ${out} out` : ''}</span>
+          </span>
+        </button>
+      </li>
+    )
+  }
 
   return (
     <section className="space-y-3" aria-label="Inventory">
-      <SectionHead title="Inventory">
-        <button className="btn max-sm:hidden" onClick={() => go('stock', 'new')}><Plus className="size-4" aria-hidden /> Stock</button>
-      </SectionHead>
+      <SectionHead title="Inventory" />
       <Fab label="Stock" onClick={() => go('stock', 'new')} />
       <ErrorMsg error={listings.error} />
 
@@ -886,62 +710,41 @@ function Inventory({ listings, productById, go, onSell }) {
           <label className="flex min-w-0 flex-1 items-center gap-2">
             <Search className="size-4 shrink-0 text-muted" aria-hidden />
             <span className="sr-only">Find a product</span>
-            <input className="min-h-11 w-full bg-transparent text-[15px] outline-none" type="search" placeholder="Find a product…" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="min-h-10 w-full bg-transparent text-sm outline-none" type="search" placeholder="Find a product…" autoComplete="off" value={q} onChange={(e) => { setQ(e.target.value); setOnly('') }} />
           </label>
-          <ProductFilter value={only} onChange={setOnly} choices={choices} />
+          <button className="btn max-sm:hidden" onClick={() => go('stock', 'new')}><Plus className="size-4" aria-hidden /> Stock</button>
         </div>
-        {listings.data && shown.length === 0 && (
-          <Empty icon={Store} title={all.length ? 'Nothing here' : 'No stock yet'}>
-            {all.length ? 'Try another name.' : 'Add your first products in Stock, with price and quantity.'}
-          </Empty>
+        {openGroup && only && (
+          <div className="flex items-center gap-1 border-b border-line py-1 pr-4 pl-1">
+            <button type="button" onClick={() => setOnly('')} className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-brand-50" aria-label="All groups">
+              <ArrowLeft className="size-4" aria-hidden />
+            </button>
+            <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{openGroup?.name || 'Group'}</h2>
+            <span className="num text-xs text-muted">{shown.length} {shown.length === 1 ? 'product' : 'products'}</span>
+          </div>
         )}
-        {/* phones: photo tiles, two across (as tradebazaar); tap one to restock or edit it */}
-        {shown.length > 0 && (
-          <ul className="grid grid-cols-2 gap-2.5 p-3 sm:hidden">
-            {groups.map((g) => {
-              const stocked = g.items.filter((l) => Number(l.stock) > 0)
-              const out = stocked.length === 0
-              const low = !out && g.items.some(isLow)
-              const exp = g.items.some((l) => expiring.has(l.id))
-              const prices = g.items.filter((l) => l.price != null).map((l) => Number(l.price))
-              const unit = g.items[0].unit
-              const sameUnit = g.items.every((l) => l.unit === unit)
-              const total = g.items.reduce((n, l) => n + Number(l.stock), 0)
-              return (
-                <li key={g.id}>
-                  <button type="button" onClick={() => setGroup(g.id)} aria-label={`Open ${groupName(g.id)}`}
-                          className={`block w-full overflow-hidden rounded-xl border border-line bg-white text-left ${out ? 'opacity-60' : ''}`}>
-                    <span className="relative block">
-                      <ProductImage src={productById.get(g.id)?.imageUrl || productById.get(g.items[0].productId)?.imageUrl} className={`aspect-[4/3] w-full ${out ? 'grayscale' : ''}`} />
-                      {(out || exp || low) && <span className="absolute top-2 right-2 rounded bg-ink px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase">{out ? 'Out' : exp ? 'Expiring' : 'Low'}</span>}
-                      {g.items.length > 1 && <span className="num absolute top-2 left-2 rounded bg-white/95 px-1.5 py-0.5 text-[10px] font-semibold">{g.items.length} varieties</span>}
-                    </span>
-                    <span className="block p-2">
-                      <span className="block truncate text-[13px] font-semibold">{g.items.length > 1 ? groupName(g.id) : name(g.items[0])}</span>
-                      <span className="mt-0.5 flex items-baseline justify-between gap-1 text-xs">
-                        <span className="num font-semibold">{prices.length === 0 ? 'No price' : <>{money(Math.min(...prices))}{Math.max(...prices) > Math.min(...prices) && '+'}{sameUnit && per(unit)}</>}</span>
-                        <span className="num truncate text-muted">{sameUnit ? qty(total, unit) : `${stocked.length} in stock`}</span>
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
+        {listings.data && !cards && shown.length === 0 && (
+          <Empty icon={Store} title={all.length ? 'No match' : 'No stock yet'} />
         )}
-        {shown.length > 0 && (
-          <table className="hidden w-full text-left text-sm sm:table">
+        {cards && listings.data && (
+          stocked.length ? <ul className="grid grid-cols-2 gap-2.5 p-3 sm:grid-cols-4 lg:grid-cols-5">{stocked.map(tile)}</ul>
+            : <Empty icon={Store} title="No stock yet" />
+        )}
+        {!cards && shown.length > 0 && (
+          <table className="block w-full text-left text-sm sm:table">
             <thead className="hidden border-b border-line bg-cotton text-xs font-semibold uppercase tracking-wide text-muted sm:table-header-group">
               <tr>
                 <th className="px-4 py-2 font-semibold">Product</th>
                 <th className="px-4 py-2 text-right font-semibold">Cost</th>
                 <th className="px-4 py-2 text-right font-semibold">Price</th>
                 <th className="px-4 py-2 text-right font-semibold">Stock</th>
-                <th className="w-12 px-2 py-2"><span className="sr-only">Add stock</span></th>
+                <th className="w-32 px-2 py-2"><span className="sr-only">Sell or add stock</span></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
-              {shown.map((l) => {
+            {sections.map((sec) => (
+            <tbody key={sec.id} className="block divide-y divide-line border-b border-line sm:table-row-group">
+              {!only && <tr className="flex bg-cotton sm:table-row"><th colSpan={5} className="flex-1 px-4 py-1.5 text-left text-sm font-semibold">{sec.name} <span className="num ml-1 text-xs font-normal text-muted">{sec.items.length}</span></th></tr>}
+              {sec.items.map((l) => {
                 const out = Number(l.stock) === 0
                 const low = !out && isLow(l)
                 const stockText = out ? 'Out of stock' : `${qty(l.stock, l.unit)} left${expiring.has(l.id) ? ' · expiring' : ''}`
@@ -955,7 +758,6 @@ function Inventory({ listings, productById, go, onSell }) {
                           <span className="block truncate text-xs text-muted">
                             <span className="num font-semibold text-ink sm:hidden">{priceText(l)} · </span>
                             <span className={`sm:hidden ${out || low || expiring.has(l.id) ? 'font-semibold text-ink' : ''}`}>{stockText}</span>
-                            {!l.active && ' · Shop only'}
                           </span>
                         </span>
                       </button>
@@ -966,8 +768,9 @@ function Inventory({ listings, productById, go, onSell }) {
                       <span className={out || low || expiring.has(l.id) ? 'font-semibold' : ''}>{stockText}</span>
                       {low && <span className="ml-1.5 inline-block size-2 rounded-full bg-ink align-middle" aria-label="low stock" />}
                     </td>
-                    <td className="sm:px-2 sm:py-2.5">
-                      <button className="inline-flex size-11 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink"
+                    <td className="whitespace-nowrap sm:px-2 sm:py-2.5 sm:text-right">
+                      {!out && <button type="button" className="btn-quiet" aria-label={`Sell ${name(l)}`} onClick={() => onSell(l)}><ShoppingCart className="size-4" aria-hidden /> Sell</button>}
+                      <button className="inline-flex size-10 items-center justify-center rounded-lg align-middle text-muted hover:bg-brand-50 hover:text-ink"
                               aria-label={`Add stock or edit ${name(l)}`} onClick={() => go('stock', l.productId)}>
                         <PackagePlus className="size-4" aria-hidden />
                       </button>
@@ -976,6 +779,7 @@ function Inventory({ listings, productById, go, onSell }) {
                 )
               })}
             </tbody>
+            ))}
           </table>
         )}
       </div>
@@ -1007,18 +811,17 @@ const expiryText = (iso) => {
 }
 const EXPIRY_SOON = 3 // days; the same lead the morning alert uses
 /** A product received without a price isn't on sale yet. */
-const priceText = (l) => (l.price == null ? 'No price' : `${money(l.price)}${per(l.unit)}`)
+const priceText = (l) => (l.price == null ? 'No price' : `${money(l.price)}${per(l.priceUnit || l.unit)}`)
 /** A shipment is one product, so it shows that product's photo; its varieties (হিমসাগর, ল্যাংড়া) are the same আম. */
 const shipmentImage = (v, productById) => {
   const p = productById.get(v.items[0]?.productId)
   return productById.get(p?.parentId)?.imageUrl || p?.imageUrl || v.items[0]?.imageUrl
 }
 const varietyOf = (name) => name.split(' - ').slice(1).join(' - ')
-const fmtDay = (iso) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 const pct = (cost, price) => (cost == null || !Number(price) ? null : Math.round(((Number(price) - Number(cost)) / Number(price)) * 100))
 
 /** The stock workplace: what is on the shelf, what was bought, and every movement. Everything can be edited or removed. */
-function StockIn({ products, listings, productById, preset }) {
+function StockIn({ products, listings, productById, groupOf, preset }) {
   const [entry, setEntry] = useState(preset && preset !== 'new' ? { pid: preset, mode: 'add' } : null) // restock / correct one product
   const [receiving, setReceiving] = useState(preset === 'new') // a new shipment, one or more varieties
   const [editing, setEditing] = useState(null) // a purchase being edited
@@ -1037,6 +840,17 @@ function StockIn({ products, listings, productById, preset }) {
   const purchases = useLoad(() => api('/api/books/purchases'))
   const name = (pid) => productById.get(Number(pid))?.name || `Product #${pid}`
   const reloadAll = () => { listings.reload(); purchases.reload() }
+  // filter shipments: all by default, or one group, then one product (its varieties included)
+  const [grp, setGrp] = useState('')
+  const [prod, setProd] = useState('')
+  const baseOf = (pid) => productById.get(pid)?.parentId ?? pid
+  const ships = purchases.data || []
+  const byName = (a, b) => a.label.localeCompare(b.label)
+  const groupOpts = [...new Map(ships.flatMap((v) => v.items.map((i) => groupOf(i))).map((c) => [String(c.id), { value: String(c.id), label: c.name }])).values()].sort(byName)
+  const inGrp = ships.filter((v) => !grp || v.items.some((i) => String(groupOf(i).id) === grp))
+  const prodOpts = [...new Map(inGrp.flatMap((v) => v.items).filter((i) => !grp || String(groupOf(i).id) === grp)
+    .map((i) => [String(baseOf(i.productId)), { value: String(baseOf(i.productId)), label: name(baseOf(i.productId)) }])).values()].sort(byName)
+  const shownShips = inGrp.filter((v) => !prod || v.items.some((i) => String(baseOf(i.productId)) === prod))
 
 
   const act = async (key, fn, msg) => {
@@ -1078,7 +892,13 @@ function StockIn({ products, listings, productById, preset }) {
       <Success>{saved}</Success>
       <ErrorMsg error={error} />
 
-      <ShipmentList purchases={purchases} productById={productById} onOpen={(v) => { setSaved(null); openShipment(v.purchase.id) }} />
+      {ships.length > 0 && (
+        <div className="grid grid-cols-2 gap-2">
+          <Picker label="Group" value={grp} onChange={(v) => { setGrp(v); setProd('') }} options={[{ value: '', label: 'All groups' }, ...groupOpts]} />
+          <Picker label="Product" value={prod} onChange={setProd} options={[{ value: '', label: 'All products' }, ...prodOpts]} />
+        </div>
+      )}
+      <ShipmentList purchases={{ ...purchases, data: purchases.data && shownShips }} productById={productById} onOpen={(v) => { setSaved(null); openShipment(v.purchase.id) }} />
 
       {entry && (
         <StockEntry key={`${entry.pid}-${entry.mode}`} products={products} listings={listings} productById={productById} categories={categories}
@@ -1125,7 +945,7 @@ function ReceiveShipment({ products, listings, categories, onRequest, onClose, o
   const varieties = products.filter((p) => String(p.parentId) === base)
   const detailsKey = (x) => JSON.stringify([x.description.trim(), x.ingredients.trim(), x.imageUrls, x.videoUrl])
   const nameOf = (id) => { const p = products.find((x) => String(x.id) === String(id)); return !p ? '' : baseP && p.name.startsWith(`${baseP.name} - `) ? p.name.slice(baseP.name.length + 3) : p.name }
-  const line = (id) => { const l = mine(id); return { key: Math.random(), productId: String(id), qty: '', unit: l?.unit || 'KG', recv: l?.unit || 'KG', pack: '', cost: '', price: l?.price != null ? String(Number(l.price)) : '', expiry: '', ...detailsOf(l) } }
+  const line = (id) => { const l = mine(id); return { key: Math.random(), productId: String(id), qty: '', unit: l?.priceUnit || l?.unit || 'KG', recv: l?.unit || 'KG', pack: '', cost: '', price: l?.price != null ? String(Number(l.price)) : '', expiry: '', ...detailsOf(l) } }
   const reopen = (x) => { // change a line already in Items
     setEditing({ at: lines.indexOf(x), draft: d })
     setLines(lines.filter((y) => y !== x))
@@ -1140,12 +960,14 @@ function ReceiveShipment({ products, listings, categories, onRequest, onClose, o
   const carry = (n, from, fresh) => ({ ...n, ...(fresh ? {} : { qty: from.qty, cost: from.cost, expiry: from.expiry }),
     recv: from.recv, ...(locked(n) ? {} : { unit: from.unit, pack: from.pack }) })
   // Received by the crate, sold by the kg: everything is stored in the sell unit.
-  const factor = (x) => (x.recv === x.unit ? 1 : Number(x.pack || 0))
+  // Custom with a fixed size (20 kg per crate): stock is converted to kg. Without one (crates weigh what they weigh):
+  // stock stays in crates, the price is per kg, and each sale is weighed.
+  const byWeight = (x) => x.recv !== x.unit && !(Number(x.pack) > 0)
+  const factor = (x) => (x.recv === x.unit || byWeight(x) ? 1 : Number(x.pack))
   const sellQty = (x) => Math.round(Number(x.qty || 0) * factor(x) * 1000) / 1000
-  const sellCost = (x) => (x.cost === '' || !factor(x) ? null : Math.round((Number(x.cost) / factor(x)) * 100) / 100)
+  const sellCost = (x) => (x.cost === '' ? null : Math.round((Number(x.cost) / factor(x)) * 100) / 100)
   const total = lines.reduce((n, x) => n + Number(x.qty || 0) * Number(x.cost || 0), 0)
-  const problem = (x) => (!(Number(x.qty) > 0) ? 'Enter the quantity.'
-    : x.recv !== x.unit && !(Number(x.pack) > 0) ? `Enter how many ${UNITS[x.unit][1]} are in one ${UNITS[x.recv][0]}.` : null)
+  const problem = (x) => (!(Number(x.qty) > 0) ? 'Enter the quantity.' : null)
 
   const add = () => {
     const why = problem(d)
@@ -1183,7 +1005,7 @@ function ReceiveShipment({ products, listings, categories, onRequest, onClose, o
         method: 'POST',
         body: {
           paymentMethod: method, note: note.trim() || null,
-          items: all.map((x) => ({ productId: Number(x.productId), quantity: sellQty(x), unitCost: sellCost(x), price: x.price === '' ? null : Number(x.price), unit: x.unit, expiresOn: x.expiry || null })),
+          items: all.map((x) => ({ productId: Number(x.productId), quantity: sellQty(x), unitCost: sellCost(x), price: x.price === '' ? null : Number(x.price), unit: byWeight(x) ? x.recv : x.unit, priceUnit: byWeight(x) ? x.unit : null, expiresOn: x.expiry || null })),
         },
       })
       // products already in the shop keep their old price unless it was changed here
@@ -1205,16 +1027,16 @@ function ReceiveShipment({ products, listings, categories, onRequest, onClose, o
   }
 
   const repack = d && d.recv !== d.unit
-  const m = d && pct(sellCost(d), d.price)
+  const m = d && !byWeight(d) ? pct(sellCost(d), d.price) : null // cost per crate vs price per kg: no margin to show
   const units = Object.entries(UNIT_NAMES).map(([value, label]) => ({ value, label }))
   return (
-    <Drawer wide title="Receive stock" onClose={onClose} footer={(
+    <Drawer wide title="Add stock" onClose={onClose} footer={(
       <div className="space-y-2">
         <ErrorMsg error={error} />
-        <button form="receive-form" className="btn w-full" disabled={busy || sending || !base}>{busy ? 'Saving…' : 'Receive'}</button>
+        <button form="receive-form" className="btn w-full" disabled={busy || sending || !base}>{busy ? 'Saving…' : 'Add stock'}</button>
       </div>
     )}>
-      <form id="receive-form" onSubmit={submit} className="divide-y divide-line" aria-label="Receive stock">
+      <form id="receive-form" onSubmit={submit} className="divide-y divide-line" aria-label="Add stock">
         <FormSection icon={Package} title="Product">
           <div className="grid grid-cols-2 gap-2">
             <Picker label="Group" required value={cat} options={cats.map((c) => ({ value: String(c.id), label: c.name }))}
@@ -1225,48 +1047,70 @@ function ReceiveShipment({ products, listings, categories, onRequest, onClose, o
         </FormSection>
 
         {d && (
-          <FormSection icon={PackagePlus} title={editing ? 'Change item' : 'Add items'}>
+          <FormSection icon={PackagePlus} title={editing ? 'Change item' : 'Stock'}>
             {varieties.length > 0 && (
               <Picker label="Variety" value={d.productId} onChange={(v) => { setD(carry(line(v), d)); setAddError(null) }}
                       options={varieties.filter((p) => !lines.some((y) => y.productId === String(p.id)))
                         .map((p) => ({ value: String(p.id), label: nameOf(p.id), hint: mine(p.id) ? qty(mine(p.id).stock, mine(p.id).unit) : '' }))} />
             )}
-            <div className="flex items-end gap-2">
-              <div className="min-w-0 flex-1">
-                <Picker label="Unit" value={d.recv} options={units} onChange={(v) => patch(locked(d) || d.recv !== d.unit ? { recv: v } : { recv: v, unit: v })} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <Field label="Qty" suffix={UNITS[d.recv][1]}>
-                  <input className="input num" type="number" inputMode="decimal" placeholder="0" min="0" step={isLoose(d.recv) ? '0.001' : '1'}
-                         value={d.qty} onChange={(e) => patch({ qty: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
-                </Field>
-              </div>
-              <button type="button" className="btn shrink-0" disabled={sending} onClick={add}>{editing ? <><Check className="size-4" aria-hidden /> Update</> : <><Plus className="size-4" aria-hidden /> Add</>}</button>
-            </div>
-            {repack && (
-              <Field label={`${UNITS[d.unit][0]} per ${UNITS[d.recv][0]}`} suffix={UNITS[d.unit][0]}>
-                <input className="input num" type="number" inputMode="decimal" placeholder="0" min="0" step={isLoose(d.unit) ? '0.001' : '1'} value={d.pack} onChange={(e) => patch({ pack: e.target.value })} />
+            {/* Stock: what came in, in the unit it came in */}
+            <div className="grid grid-cols-2 gap-2">
+              <Picker label="Unit" value={d.recv} options={units} onChange={(v) => patch(locked(d) || d.recv !== d.unit ? { recv: v } : { recv: v, unit: v })} />
+              <Field label="Qty" suffix={UNITS[d.recv][1]}>
+                <input className="input num" type="number" inputMode="decimal" placeholder="0" min="0" step={isLoose(d.recv) ? '0.001' : '1'}
+                       value={d.qty} onChange={(e) => patch({ qty: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (varieties.length) add() } }} />
               </Field>
-            )}
-            <details open={d.cost !== '' || d.expiry !== '' || d.imageUrls.length > 0 || !!d.videoUrl || !!d.description || !!d.ingredients || undefined}>
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-medium [&::-webkit-details-marker]:hidden">Price, photos and more <ChevronDown className="size-4 text-muted" aria-hidden /></summary>
-              <div className="mt-1 grid grid-cols-2 gap-2">
+            </div>
+
+            {/* Price: per unit as received (per crate), or custom (received in crates, sold by the kg) */}
+            <div className="space-y-2 border-t border-line pt-3">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold">Price</h4>
+                {locked(d)
+                  ? <span className="text-xs text-muted">Sold per {UNITS[d.unit][0]} in your shop</span>
+                  : <Segmented label="Sell by" value={repack ? 'custom' : 'same'}
+                               onChange={(v) => patch(v === 'same' ? { unit: d.recv, pack: '' } : { unit: d.recv === 'KG' ? 'PCS' : 'KG' })}
+                               options={[['same', `Per ${UNITS[d.recv][0]}`], ['custom', 'Custom']]} />}
+              </div>
+              {repack && (
+                <div className="grid grid-cols-2 gap-2">
+                  <Picker label="Sell unit" value={d.unit} disabled={locked(d)} options={units.filter((u) => u.value !== d.recv)} onChange={(v) => patch({ unit: v })} />
+                  <Field label={`${UNITS[d.unit][1]} per ${UNITS[d.recv][0]}`} suffix={UNITS[d.unit][1]}>
+                    <input className="input num" type="number" inputMode="decimal" placeholder="Varies" min="0" step={isLoose(d.unit) ? '0.001' : '1'} value={d.pack} onChange={(e) => patch({ pack: e.target.value })} />
+                  </Field>
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2">
                 <Field label="Cost" prefix="৳" suffix={per(d.recv)}>
                   <input className="input num" type="number" inputMode="decimal" placeholder="0" min="0" step="0.01" value={d.cost} onChange={(e) => patch({ cost: e.target.value })} />
                 </Field>
-                <Picker label="Sell unit" value={d.unit} disabled={locked(d)} options={units} onChange={(v) => patch({ unit: v })} />
                 <Field label="Price" prefix="৳" suffix={per(d.unit)}>
                   <input className="input num" type="number" inputMode="decimal" placeholder="0" min="0.01" step="0.01" value={d.price} onChange={(e) => patch({ price: e.target.value })} />
                 </Field>
-                <div className="col-span-2">
-                  <Field label="Expiry"><input className="input num" type="date" value={d.expiry} onChange={(e) => patch({ expiry: e.target.value })} /></Field>
-                </div>
               </div>
-              {m != null && <p className={`num mt-1 text-xs ${m < 0 ? 'font-semibold' : 'text-muted'}`}>{m}% margin</p>}
-              <div className="mt-3 space-y-3">
+              {(repack && Number(d.qty) > 0) || m != null ? (
+                <p className="num text-xs text-muted">
+                  {[repack && Number(d.qty) > 0 && (byWeight(d) ? `${qty(d.qty, d.recv)} on sale · weighed when sold` : `${qty(d.qty, d.recv)} = ${qty(sellQty(d), d.unit)} on sale`),
+                    m != null && <span key="m" className={m < 0 ? 'font-semibold text-ink' : ''}>{m}% margin</span>]
+                    .filter(Boolean).reduce((a, x, i) => (i ? [...a, ' · ', x] : [x]), [])}
+                </p>
+              ) : null}
+            </div>
+
+            {/* Everything else about the product: optional for now */}
+            <details className="border-t border-line pt-1" open={d.expiry !== '' || d.imageUrls.length > 0 || !!d.videoUrl || !!d.description || !!d.ingredients || undefined}>
+              <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1 text-sm font-semibold [&::-webkit-details-marker]:hidden">More details <ChevronDown className="size-4 text-muted" aria-hidden /></summary>
+              <div className="space-y-3 pb-1">
+                <Field label="Expiry"><input className="input num" type="date" value={d.expiry} onChange={(e) => patch({ expiry: e.target.value })} /></Field>
                 <DetailsFields value={d} onChange={(v) => { setD(v); setAddError(null) }} onBusy={setSending} onError={setAddError} />
               </div>
             </details>
+
+            {varieties.length > 0 && (
+              <button type="button" className="btn-quiet w-full" disabled={sending} onClick={add}>
+                {editing ? <><Check className="size-4" aria-hidden /> Update {nameOf(d.productId)}</> : <><Plus className="size-4" aria-hidden /> Add {nameOf(d.productId)}</>}
+              </button>
+            )}
             <ErrorMsg error={addError} />
           </FormSection>
         )}
@@ -1289,7 +1133,7 @@ function ReceiveShipment({ products, listings, categories, onRequest, onClose, o
                     <span className="num shrink-0 text-sm font-semibold">{qty(x.qty, x.recv)}</span>
                     <Pencil className="size-3.5 shrink-0 text-muted" aria-hidden />
                   </button>
-                  <button type="button" className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink"
+                  <button type="button" className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink"
                           aria-label={`Remove ${nameOf(x.productId)}`}
                           onClick={() => { setLines(lines.filter((y) => y !== x)); if (!d) setD({ ...line(x.productId), recv: x.recv, unit: x.unit, pack: x.pack }) }}><X className="size-4" aria-hidden /></button>
                 </li>
@@ -1339,7 +1183,7 @@ function ShipmentList({ purchases, productById, onOpen }) {
                   <span className="block truncate text-sm font-medium">{shipmentName(v)}</span>
                   <span className="block truncate text-xs text-muted">{v.items.map((i) => varietyOf(i.productName) || qty(i.quantity, i.unit)).join(', ')}</span>
                   <span className="num mt-1 flex items-baseline justify-between gap-2">
-                    <span className="text-[15px] font-semibold">{money(Number(v.purchase.total) + costs)}</span>
+                    <span className="text-sm font-semibold">{money(Number(v.purchase.total) + costs)}</span>
                     <span className="text-xs text-muted">{sold}% sold</span>
                   </span>
                 </span>
@@ -1358,7 +1202,7 @@ function ShipmentDetail({ view: v, listings, productById, onBack, onEdit, onDele
   const [item, setItem] = useState(null) // the product line being filled in
   const goods = Number(v.purchase.total)
   const extra = v.costs.reduce((n, c) => n + Number(c.amount), 0)
-  const worth = v.items.reduce((n, i) => n + Number(i.quantity) * Number(i.price), 0)
+  const worth = v.items.reduce((n, i) => n + (i.priceUnit ? 0 : Number(i.quantity) * Number(i.price)), 0) // goods sold by weight have no worth until weighed
   const sales = v.items.reduce((n, i) => n + Number(i.revenue), 0)
   // what its sold goods earned over what they cost, less the shipment's own extra costs
   const profit = sales - v.items.reduce((n, i) => n + Number(i.sold) * Number(i.unitCost), 0) - extra
@@ -1369,11 +1213,11 @@ function ShipmentDetail({ view: v, listings, productById, onBack, onEdit, onDele
       <header className="relative h-52 bg-white ring-line max-sm:-mx-3 sm:h-60 sm:rounded-xl sm:ring-1">
         <ProductImage src={shipmentImage(v, productById)} loading="eager" className="size-full sm:rounded-xl" />
         <button type="button" onClick={onBack} aria-label="Back to shipments"
-                className="absolute top-2 left-2 inline-flex size-11 items-center justify-center rounded-full bg-white/95 shadow-[0_1px_4px_rgb(0_0_0/0.2)] hover:bg-white">
+                className="absolute top-2 left-2 inline-flex size-10 items-center justify-center rounded-full bg-white/95 shadow-[0_1px_4px_rgb(0_0_0/0.2)] hover:bg-white">
           <ArrowLeft className="size-5" aria-hidden />
         </button>
         <button type="button" onClick={() => setSheet(sheet === 'menu' ? null : 'menu')} aria-label="Shipment actions" aria-haspopup="menu" aria-expanded={sheet === 'menu'}
-                className="absolute top-2 right-2 inline-flex size-11 items-center justify-center rounded-full bg-white/95 shadow-[0_1px_4px_rgb(0_0_0/0.2)] hover:bg-white">
+                className="absolute top-2 right-2 inline-flex size-10 items-center justify-center rounded-full bg-white/95 shadow-[0_1px_4px_rgb(0_0_0/0.2)] hover:bg-white">
           <MoreVertical className="size-5" aria-hidden />
         </button>
         {sheet === 'menu' && (
@@ -1385,7 +1229,7 @@ function ShipmentDetail({ view: v, listings, productById, onBack, onEdit, onDele
                 [Pencil, 'Edit', () => { setSheet(null); onEdit() }], [Trash2, 'Delete', () => { setSheet(null); onDelete() }]].map(([Icon, label, go], n) => (
                 <li key={label} role="none">
                   <button type="button" role="menuitem" autoFocus={n === 0} onClick={go}
-                          className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium hover:bg-brand-50 focus-visible:bg-brand-50">
+                          className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium hover:bg-brand-50 focus-visible:bg-brand-50">
                     <Icon className="size-4 text-muted" aria-hidden /> {label}
                   </button>
                 </li>
@@ -1402,11 +1246,11 @@ function ShipmentDetail({ view: v, listings, productById, onBack, onEdit, onDele
         </div>
       </header>
       <div className="space-y-4">
-        <dl className="grid grid-cols-2 gap-2">
-          {[['Goods', goods], ['Extra costs', extra], ['Total cost', goods + extra], ['Worth at price', worth], ['Sold', `${soldShare(v)}%`], ['Sales', sales], ['Profit so far', profit]].map(([k, n]) => (
-            <div key={k} className="rounded-lg bg-white px-3 py-2 ring-1 ring-line last:col-span-2">
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[['Cost', goods + extra, extra ? `${money(extra)} extra` : null], ['Worth', worth], ['Sales', sales, `${soldShare(v)}% sold`], ['Profit', profit]].map(([k, n, hint]) => (
+            <div key={k} className="rounded-lg bg-white px-3 py-2 ring-1 ring-line">
               <dt className="text-xs text-muted">{k}</dt>
-              <dd className="num text-[15px] font-semibold">{typeof n === 'string' ? n : money(n)}</dd>
+              <dd className="num text-sm font-semibold">{money(n)}{hint && <span className="ml-1.5 text-xs font-normal text-muted">{hint}</span>}</dd>
             </div>
           ))}
         </dl>
@@ -1415,13 +1259,13 @@ function ShipmentDetail({ view: v, listings, productById, onBack, onEdit, onDele
           <h3 className="text-sm font-semibold">Products <span className="num font-normal text-muted">{v.items.length}</span></h3>
           <ul className="divide-y divide-line rounded-lg bg-white ring-1 ring-line">
             {v.items.map((i) => {
-              const m = pct(i.unitCost, i.price)
+              const m = i.priceUnit ? null : pct(i.unitCost, i.price)
               return (
                 <li key={i.id}>
                  <button type="button" onClick={() => setItem(i)} aria-label={`Edit ${i.productName}`} className="flex w-full items-center gap-3 p-2.5 text-left hover:bg-brand-50">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{varietyOf(i.productName) || i.productName}</span>
-                    <span className="num block truncate text-xs text-muted">{qty(i.quantity, i.unit)}{i.unitCost != null && ` × ${money(i.unitCost)}`}{i.price != null && ` · sell ${money(i.price)}${per(i.unit)}`}{m != null && ` · ${m}%`}</span>
+                    <span className="num block truncate text-xs text-muted">{qty(i.quantity, i.unit)}{i.unitCost != null && ` × ${money(i.unitCost)}`}{i.price != null && ` · sell ${money(i.price)}${per(i.priceUnit || i.unit)}`}{m != null && ` · ${m}%`}</span>
                     {(i.unitCost == null || i.price == null) && <span className="block text-xs font-semibold">{[i.unitCost == null && 'Add cost', i.price == null && 'Add price'].filter(Boolean).join(' · ')}</span>}
                     <span className="num block text-xs text-muted">{qty(i.remaining, i.unit)} left · {qty(i.sold, i.unit)} sold</span>
                     {i.expiresOn && <span className={`num block text-xs ${Number(i.remaining) > 0 && daysLeft(i.expiresOn) <= EXPIRY_SOON ? 'font-semibold' : 'text-muted'}`}>{expiryText(i.expiresOn)}</span>}
@@ -1507,16 +1351,16 @@ function ShipmentPrices({ view, onClose, onSaved }) {
     )}>
       <form id="shipment-prices" onSubmit={submit} className="space-y-3">
         {items.map((i) => {
-          const m = pct(i.unitCost, prices[i.listingId])
+          const m = i.priceUnit ? null : pct(i.unitCost, prices[i.listingId])
           return (
             <div key={i.listingId} className="flex items-end gap-3">
-              <ProductImage src={i.imageUrl} small className="mb-0.5 size-11 shrink-0 rounded-lg" />
+              <ProductImage src={i.imageUrl} small className="mb-0.5 size-10 shrink-0 rounded-lg" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{i.productName}</p>
                 <p className="num text-xs text-muted">{i.unitCost == null ? 'No cost' : `cost ${money(i.unitCost)}${per(i.unit)}`}{m != null && <> · <span className={m < 0 ? 'font-semibold text-ink' : ''}>{m}% margin</span></>}</p>
               </div>
               <div className="w-36 shrink-0">
-                <Field label="Price" prefix="৳" suffix={per(i.unit)}>
+                <Field label="Price" prefix="৳" suffix={per(i.priceUnit || i.unit)}>
                   <input className="input num" type="number" inputMode="decimal" min="0.01" step="0.01" required value={prices[i.listingId]} onChange={(e) => setPrices({ ...prices, [i.listingId]: e.target.value })} />
                 </Field>
               </div>
@@ -1552,7 +1396,7 @@ function PurchaseEdit({ view, onClose, onSaved }) {
   return (
     <Drawer title={`Edit ${shipmentName(view)}`} onClose={onClose} footer={(
       <div className="space-y-2">
-        <div className="flex items-baseline justify-between"><span className="text-sm text-muted">Total</span><span className="num text-xl font-semibold">{money(total)}</span></div>
+        <div className="flex items-baseline justify-between"><span className="text-sm text-muted">Total</span><span className="num text-lg font-semibold">{money(total)}</span></div>
         <ErrorMsg error={error} />
         <button form="purchase-edit" className="btn w-full" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
       </div>
@@ -1612,7 +1456,7 @@ function DetailsFields({ value: det, onChange: setDet, onBusy, onError }) {
           <li key={url} className="relative">
             <ProductImage src={url} alt={`Photo ${n + 1}`} className="aspect-square w-full rounded-lg ring-1 ring-line" />
             <button type="button" aria-label={`Remove photo ${n + 1}`} onClick={() => setDet({ ...det, imageUrls: det.imageUrls.filter((u) => u !== url) })}
-                    className="absolute -top-2 -right-2 inline-flex size-11 items-center justify-center">
+                    className="absolute -top-2 -right-2 inline-flex size-10 items-center justify-center">
               <span className="grid size-6 place-items-center rounded-full bg-ink text-white"><X className="size-3.5" aria-hidden /></span>
             </button>
           </li>
@@ -1706,7 +1550,7 @@ function ShipmentProduct({ view, item: i, listing, onClose, onSaved }) {
             </div>
             <Picker label="Sell unit" value={unit} options={Object.entries(UNIT_NAMES).map(([value, label]) => ({ value, label }))}
                     onChange={(v) => { setUnit(v); setPack(''); setPrice(v === i.unit && i.price != null ? String(Number(i.price)) : '') }} />
-            <Field label="Price" prefix="৳" suffix={per(unit)}>
+            <Field label="Price" prefix="৳" suffix={per(unit === i.unit && i.priceUnit ? i.priceUnit : unit)}>
               <input className="input num" type="number" inputMode="decimal" placeholder="0" min="0.01" step="0.01" required={converting} value={price} onChange={(e) => setPrice(e.target.value)} />
             </Field>
             {converting && (
@@ -1775,7 +1619,7 @@ function StockEntry({ products, listings, productById, categories, pid, initialM
   const per1 = Number(form.pack || 0)
   const step = isLoose(form.unit) ? '0.001' : '1'
   const bill = adding && amount > 0 && cost2 != null ? Math.round(amount * cost2 * 100) / 100 : 0
-  const m = converting ? pct(per1 > 0 && current.costPrice != null ? Number(current.costPrice) / per1 : null, form.price) : pct(adding && cost2 != null && current?.costPrice != null && amount > 0
+  const m = current?.priceUnit && form.unit === current.unit ? null : converting ? pct(per1 > 0 && current.costPrice != null ? Number(current.costPrice) / per1 : null, form.price) : pct(adding && cost2 != null && current?.costPrice != null && amount > 0
     ? (Number(current.stock) * Number(current.costPrice) + amount * cost2) / (Number(current.stock) + amount) : (cost2 ?? current?.costPrice), form.price)
   const name = productById.get(Number(form.productId))?.name
 
@@ -1891,7 +1735,7 @@ function StockEntry({ products, listings, productById, categories, pid, initialM
             <Picker label="Sell unit" value={form.unit} disabled={unitLocked && adding}
                     onChange={(v) => setForm({ ...form, unit: v, recv: current ? form.recv : v, ...(!adding && unitLocked ? { pack: '', price: v === current.unit ? current.price ?? '' : '' } : {}) })}
                     options={Object.entries(UNIT_NAMES).map(([value, label]) => ({ value, label }))} />
-            <Field label="Price" prefix="৳" suffix={per(form.unit)}>
+            <Field label="Price" prefix="৳" suffix={per(current?.priceUnit && form.unit === current.unit ? current.priceUnit : form.unit)}>
               <input className="input num" type="number" inputMode="decimal" placeholder="0" min="0.01" step="0.01" required value={form.price} onChange={set('price')} />
             </Field>
           </div>
@@ -1926,10 +1770,6 @@ function StockEntry({ products, listings, productById, categories, pid, initialM
                   <input className="input" maxLength={500} autoComplete="off" placeholder="Rajshahi…" value={form.sourceNote} onChange={set('sourceNote')} />
                 </Field>
               </div>
-              <label className="flex min-h-11 items-center gap-3 text-sm">
-                <input type="checkbox" className="size-5 accent-black" checked={form.active} onChange={set('active')} />
-                Sell online
-              </label>
               {current && (
                 <button type="button" className="btn-danger w-full" onClick={() => onRemove(current)}>
                   <Trash2 className="size-4" aria-hidden /> Remove from shop
@@ -1995,73 +1835,17 @@ function ProductRequests({ categories }) {
 
 // ---------------------------------------------------------------- sales
 
-const CHANNELS = [['all', 'All'], ['online', 'Online'], ['shop', 'In shop']]
 
-// ---------------------------------------------------------------- shop & reviews
+// ---------------------------------------------------------------- shop
 
 /** Public shop link sellers post on Facebook / WhatsApp. */
-function ShareLink({ shopId }) {
-  const url = `${window.location.origin}/s/${shopId}`
-  const [copied, setCopied] = useState(false)
-  const copy = async () => {
-    try {
-      if (navigator.share) await navigator.share({ title: 'My shop', url })
-      else { await navigator.clipboard.writeText(url); setCopied(true) }
-    } catch { /* share sheet closed */ }
-  }
-  return (
-    <section className="panel flex flex-wrap items-center gap-3 p-4" aria-label="Share your shop">
-      <Share2 className="size-5 shrink-0" aria-hidden />
-      <div className="min-w-0 flex-1 basis-48">
-        <p className="text-sm font-semibold">Your shop link</p>
-        <a href={url} target="_blank" rel="noreferrer noopener" className="block truncate text-sm text-muted underline underline-offset-2">{url}</a>
-      </div>
-      <button className="btn" onClick={copy}><Copy className="size-4" aria-hidden /> {copied ? 'Copied' : 'Share link'}</button>
-    </section>
-  )
-}
-
 function ShopTab({ shop, onShopChange }) {
-  const reviews = useLoad(() => api(`/api/reviews/seller/${shop.id}`), [shop.id])
-  const list = reviews.data || []
-  const avg = list.length ? list.reduce((s, r) => s + r.rating, 0) / list.length : 0
 
   return (
     <div className="space-y-5 [&_.panel]:mx-0 [&_.panel]:rounded-none [&_.panel]:border-0 [&_.panel]:p-0">
-      {shop.status === 'VERIFIED' && <ShareLink shopId={shop.id} />}
       <div className="space-y-5 divide-y divide-line">
         <ShopForm shop={shop} onSaved={onShopChange} />
 
-        <section className="panel" aria-labelledby="reviews-heading">
-          <div className="flex items-center gap-3 border-b border-line px-4 py-3">
-            <h2 id="reviews-heading" className="font-semibold">Customer reviews</h2>
-            {list.length > 0 && (
-              <span className="ml-auto flex items-center gap-1 text-sm">
-                <Star className="size-4 fill-ink" aria-hidden />
-                <span className="num font-semibold">{avg.toFixed(1)}</span>
-                <span className="text-muted">· <span className="num">{list.length}</span></span>
-              </span>
-            )}
-          </div>
-          <ErrorMsg error={reviews.error} />
-          {reviews.data && list.length === 0 && <Empty icon={MessageSquare} title="No reviews yet" />}
-          <ul className="divide-y divide-line">
-            {list.map((r) => (
-              <li key={r.id} className="px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <span className="flex" aria-label={`${r.rating} out of 5`}>
-                    {[1, 2, 3, 4, 5].map((n) => <Star key={n} className={`size-3.5 ${n <= r.rating ? 'fill-ink text-ink' : 'text-line'}`} aria-hidden />)}
-                  </span>
-                  <span className="num text-xs text-muted">Order #{r.orderId} · {timeAgo(r.createdAt)}</span>
-                </div>
-                {r.comment && <p className="mt-1 text-sm">{r.comment}</p>}
-              </li>
-            ))}
-          </ul>
-          <p className="border-t border-line px-4 py-2.5 text-xs text-muted">
-            Quality score <span className="num font-semibold text-ink">{Number(shop.qualityScore).toFixed(0)}</span>/100, from ratings on delivered orders.
-          </p>
-        </section>
       </div>
     </div>
   )

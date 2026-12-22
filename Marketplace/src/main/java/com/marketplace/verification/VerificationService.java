@@ -37,6 +37,26 @@ public class VerificationService {
         return requests.findByStatusOrderByIdAsc(VerificationRequest.Status.PENDING);
     }
 
+    /**
+     * Staff decide on a pending shop straight from the seller list (checked in person, or papers seen elsewhere).
+     * Uses the shop's open request if it sent one; otherwise records one without a documents link, so the history stays complete.
+     */
+    @Transactional
+    public VerificationRequest decideShop(Long sellerId, Long reviewerId, boolean approve, String note) {
+        if (sellerService.get(sellerId).getStatus() != Seller.Status.PENDING) {
+            throw Errors.conflict("this shop is not waiting for verification");
+        }
+        if (!approve && (note == null || note.isBlank())) {
+            throw Errors.badRequest("write a note when rejecting, so the seller knows what to fix");
+        }
+        var r = requests.findFirstBySellerIdAndStatusOrderByIdDesc(sellerId, VerificationRequest.Status.PENDING).orElseGet(() -> {
+            var n = new VerificationRequest();
+            n.setSellerId(sellerId);
+            return requests.save(n);
+        });
+        return decide(r.getId(), reviewerId, approve, note == null || note.isBlank() ? null : note.trim());
+    }
+
     @Transactional
     public VerificationRequest decide(Long requestId, Long reviewerId, boolean approve, String note) {
         var r = requests.findById(requestId).orElseThrow(() -> Errors.notFound("verification request"));

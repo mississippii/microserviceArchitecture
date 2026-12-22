@@ -22,6 +22,8 @@ public class Seller {
     private Long userId;
     private String shopName;
     private String address;
+    private String upazila;
+    private String district;
     private Double lat;
     private Double lng;
     @Column(name = "delivery_radius_m")
@@ -36,6 +38,9 @@ public class Seller {
 
     // Identity + where the seller is paid. Private: only the owner and staff ever receive a Seller object.
     private String nidNumber;
+    private String tinNumber;
+    private String tradeLicenceNumber;
+    private java.time.LocalDate tradeLicenceExpiry;
 
     @Enumerated(EnumType.STRING)
     private MobileBanking mobileBankingProvider;

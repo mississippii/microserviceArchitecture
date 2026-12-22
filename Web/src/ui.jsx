@@ -110,7 +110,7 @@ export function Picker({ label, value, options, onChange, placeholder = 'Select'
             <li key={o.value}>
               <button type="button" role="option" aria-selected={on} autoFocus={compact && options.length <= 8 && (cur ? on : n === 0)} onClick={() => { onChange(o.value); close() }}
                       className={`flex w-full items-center gap-3 text-left hover:bg-brand-50 focus-visible:bg-brand-50 ${compact ? 'min-h-9 rounded-md px-2.5' : 'min-h-12 px-4'} ${on ? 'font-semibold' : ''}`}>
-                <span className={`min-w-0 flex-1 truncate ${compact ? 'text-sm' : 'text-[15px]'}`}>{o.label}</span>
+                <span className={`min-w-0 flex-1 truncate ${compact ? 'text-sm' : 'text-sm'}`}>{o.label}</span>
                 {o.hint && <span className="num shrink-0 text-xs text-muted">{o.hint}</span>}
                 {on && <Check className="size-4 shrink-0" aria-hidden />}
               </button>
@@ -250,7 +250,7 @@ export function Tabs({ tabs, value, onChange }) {
       {more && (
         <div className="fixed inset-0 z-[25] bg-black/45 sm:hidden" onClick={() => setMore(false)}>
           <div role="dialog" aria-label="More sections" onClick={(e) => e.stopPropagation()}
-               className="absolute inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] rounded-t-2xl bg-white p-3">
+               className="absolute inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] rounded-t-2xl bg-white p-3">
             <div className="grid grid-cols-3 gap-2">
               {rest.map((t) => {
                 const Icon = t.icon
@@ -258,7 +258,7 @@ export function Tabs({ tabs, value, onChange }) {
                 return (
                   <button key={t.id} onClick={() => go(t.id)} aria-current={active ? 'page' : undefined}
                           className={`relative flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl text-sm font-medium ${active ? 'bg-ink text-white' : 'bg-cotton text-ink'}`}>
-                    {Icon && <Icon className="size-6" aria-hidden />}
+                    {Icon && <Icon className="size-5" aria-hidden />}
                     {t.label}
                     {t.count != null && <span className="num absolute right-2 top-2 min-w-5 rounded-full bg-brand-900 px-1 text-center text-[11px] font-semibold leading-5 text-white">{t.count}</span>}
                   </button>
@@ -277,10 +277,10 @@ function BarCell({ t, active, onClick, expanded }) {
   const Icon = t.icon
   return (
     <button onClick={onClick} aria-current={active && expanded == null ? 'page' : undefined} aria-expanded={expanded}
-            className={`relative flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium ${active ? 'text-brand-900' : 'text-muted'}`}>
+            className={`relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium ${active ? 'text-brand-900' : 'text-muted'}`}>
       {active && <span className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-brand-900" />}
       <span className="relative">
-        {Icon && <Icon className="size-6" strokeWidth={active ? 2.2 : 1.8} aria-hidden />}
+        {Icon && <Icon className="size-5" strokeWidth={active ? 2.2 : 1.8} aria-hidden />}
         {t.count != null && (
           <span className={`num absolute -right-2.5 -top-1.5 min-w-5 rounded-full px-1 text-center text-[11px] font-semibold leading-5 ${t.tone === 'turmeric' ? 'bg-white text-ink ring-1 ring-ink' : 'bg-brand-900 text-white'}`}>
             {t.count}
@@ -299,7 +299,7 @@ function TopTabs({ tabs, value, onChange }) {
         const active = t.id === value
         return (
           <button key={t.id} role="tab" aria-selected={active} onClick={() => onChange(t.id)}
-                  className={`relative inline-flex min-h-11 shrink-0 items-center gap-2 px-3 text-[15px] font-medium transition-colors ${active ? 'text-brand-900' : 'text-muted hover:text-ink'}`}>
+                  className={`relative inline-flex min-h-10 shrink-0 items-center gap-2 px-3 text-sm font-medium transition-colors ${active ? 'text-brand-900' : 'text-muted hover:text-ink'}`}>
             {t.label}
             {t.count != null && (
               <span className={`num rounded-full px-1.5 text-xs font-semibold ${active ? 'bg-brand-900 text-white' : 'bg-brand-100 text-brand-900'}`}>
@@ -396,7 +396,7 @@ export function Console({ identity, tabs, value, onChange, children }) {
         <div className="mb-0 lg:hidden"><Tabs tabs={tabs} value={value} onChange={onChange} /></div>
         {children}
         {/* room for the fixed bottom bar on phones */}
-        <div className="h-16 sm:hidden" aria-hidden />
+        <div className="h-14 sm:hidden" aria-hidden />
       </div>
     </div>
   )
@@ -410,7 +410,7 @@ export function StatTile({ label, value, hint, icon: Icon, onClick }) {
       <span className="flex items-center gap-1.5 text-xs font-medium text-muted">
         {Icon && <Icon className="size-3.5" aria-hidden />}{label}
       </span>
-      <span className="num truncate text-lg font-semibold leading-tight sm:text-xl">{value ?? '–'}</span>
+      <span className="num truncate text-lg font-semibold leading-tight sm:text-lg">{value ?? '–'}</span>
       {hint && <span className="truncate text-xs text-muted">{hint}</span>}
     </Tag>
   )
@@ -450,6 +450,9 @@ const BIRD_INK = 'M666.7 815.4C668.3 786.7 652.7 753.0 626.3 728.0C604.6 707.5 5
 const BIRD_WING = 'M516.8 548.2C516.1 537.9 517.5 521.7 520.1 511.1C532.6 460.2 572.8 420.4 635.0 397.5C663.5 387.0 676.6 381.4 690.4 373.5C709.4 362.7 717.7 356.5 733.9 340.3C751.7 322.8 752.4 322.8 749.5 341.0C745.2 367.7 732.7 391.7 714.0 409.2C698.0 424.2 680.9 434.0 651.1 445.0C625.9 454.3 603.3 463.7 593.1 469.0C560.0 486.5 532.7 517.6 524.0 547.8C522.0 554.8 521.3 556.0 519.4 556.0C517.4 556.0 517.2 555.4 516.8 548.2Z'
 
 /** The brand mark: the bird in its own black and grey on a white disc, inside a thin black ring. inverse (black grounds, the footer): thin white ring, white bird. */
+/** A Bangladeshi mobile number as typed or pasted (+880 1712-345678, 8801712345678) in the local form the app stores: 01712345678. */
+export const localPhone = (v) => v.replace(/\D/g, '').replace(/^880/, '0')
+
 export function Mark({ className = 'size-8', inverse = false }) {
   return (
     <svg viewBox={BIRD_VIEWBOX} className={className} aria-hidden>
@@ -470,7 +473,7 @@ const openDrawers = [] // Esc closes only the top sheet (a picker opened from a 
  * Rendered in a portal so it never sits inside a parent <label> or <form>.
  */
 /** compact: from sm a short centred modal (a dropdown's list of choices) instead of the full-height side panel. */
-export function Drawer({ title, onClose, wide, compact, footer, children }) {
+export function Drawer({ title, onClose, wide, compact, full, footer, children }) {
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
@@ -488,10 +491,12 @@ export function Drawer({ title, onClose, wide, compact, footer, children }) {
   return createPortal(
     <div className={`fixed inset-0 z-40 m-0 flex items-end bg-black/45 ${compact ? 'sm:items-center sm:justify-center sm:p-4' : 'sm:items-stretch sm:justify-end'}`} onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
-           className={`flex w-full flex-col rounded-t-2xl bg-white ${compact ? 'max-h-[70dvh] sm:max-h-[min(28rem,80dvh)] sm:max-w-sm sm:rounded-2xl sm:shadow-[0_12px_40px_rgb(0_0_0/0.18)]' : `max-h-[92dvh] sm:max-h-none sm:rounded-none ${wide ? 'sm:max-w-lg' : 'sm:max-w-md'}`}`}>
+           className={`flex w-full flex-col bg-white ${full ? 'h-dvh' /* a whole screen of its own: the sale counter */
+             : compact ? 'max-h-[70dvh] rounded-t-2xl sm:max-h-[min(28rem,80dvh)] sm:max-w-sm sm:rounded-2xl sm:shadow-[0_12px_40px_rgb(0_0_0/0.18)]'
+             : `max-h-[92dvh] rounded-t-2xl sm:max-h-none sm:rounded-none ${wide ? 'sm:max-w-lg' : 'sm:max-w-md'}`}`}>
         <div className="flex items-center gap-2 border-b border-line py-1 pr-1 pl-4">
-          <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{title}</h2>
-          <button type="button" className="inline-flex size-11 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink" aria-label="Close" onClick={onClose}>
+          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
+          <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg text-muted hover:bg-brand-50 hover:text-ink" aria-label="Close" onClick={onClose}>
             <X className="size-5" aria-hidden />
           </button>
         </div>
@@ -506,7 +511,7 @@ export function Drawer({ title, onClose, wide, compact, footer, children }) {
 /** Phones: the page's main "+ Add" action, floating above the bottom bar (as CBTrading). */
 export function Fab({ label, onClick }) {
   return (
-    <button type="button" onClick={onClick} className="btn fixed right-3 m-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 rounded-full pl-3 pr-4 shadow-lg sm:hidden">
+    <button type="button" onClick={onClick} className="btn fixed right-3 m-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-20 rounded-full pl-3 pr-4 shadow-lg sm:hidden">
       <Plus className="size-4" aria-hidden /> {label}
     </button>
   )

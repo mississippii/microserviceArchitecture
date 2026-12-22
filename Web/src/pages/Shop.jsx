@@ -84,8 +84,8 @@ function StartShopping() {
 function SectionTitle({ id, title, to }) {
   return (
     <div className="flex items-center gap-2">
-      <h2 id={id} className="text-base font-semibold sm:text-xl">{title}</h2>
-      <Link to={to} className="ml-auto inline-flex min-h-11 items-center gap-0.5 text-sm font-medium hover:underline">
+      <h2 id={id} className="text-base font-semibold sm:text-lg">{title}</h2>
+      <Link to={to} className="ml-auto inline-flex min-h-10 items-center gap-0.5 text-sm font-medium hover:underline">
         See all <ChevronRight className="size-4" aria-hidden />
       </Link>
     </div>
@@ -135,10 +135,10 @@ function SellerBand() {
   return (
     <section className="flex flex-col gap-3 rounded-2xl bg-brand-800 p-4 text-white sm:flex-row sm:items-center sm:gap-4 sm:p-7">
       <div className="flex-1">
-        <h2 className="text-base font-semibold sm:text-xl">Sell your original products online</h2>
+        <h2 className="text-base font-semibold sm:text-lg">Sell your original products online</h2>
         <p className="mt-1 max-w-lg text-sm text-brand-100">Get verified, reach more customers, and manage orders and stock for free.</p>
       </div>
-      <Link to="/register" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-5 text-[15px] font-semibold text-ink hover:bg-brand-50">
+      <Link to="/register" className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-ink hover:bg-brand-50">
         Open your shop <ArrowRight className="size-4" aria-hidden />
       </Link>
     </section>

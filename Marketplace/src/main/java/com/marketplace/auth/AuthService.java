@@ -99,6 +99,20 @@ public class AuthService {
         u.setPasswordHash(passwordEncoder.encode(next));
     }
 
+    /**
+     * Admin: delete an account and everything that is theirs (the database cascades: shop, stock, sales, books, orders).
+     * ponytail: uploaded photos/videos stay on disk; sweep /uploads for unreferenced files if space matters.
+     */
+    @Transactional
+    public void deleteAccount(Long actorId, Long userId) {
+        var u = user(userId);
+        if (u.getId().equals(actorId)) {
+            throw Errors.badRequest("you can't delete your own account");
+        }
+        users.delete(u);
+        users.flush();
+    }
+
     /** Staff who should hear about things that need a decision (claims, product requests). */
     public List<Long> adminIds() {
         return users.findByRole(User.Role.ADMIN).stream().map(User::getId).toList();
@@ -107,7 +121,8 @@ public class AuthService {
     /** login = phone number or email address. */
     public String login(String login, String password) {
         var id = login.trim();
-        var found = id.contains("@") ? users.findByEmailIgnoreCase(id) : users.findByPhone(id);
+        // a phone may come as +880 1712-345678; it is stored as 01712345678
+        var found = id.contains("@") ? users.findByEmailIgnoreCase(id) : users.findByPhone(id.replaceAll("\\D", "").replaceFirst("^880", "0"));
         var user = found
                 .filter(u -> passwordEncoder.matches(password, u.getPasswordHash()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong mobile number, email or password. Check them and try again."));

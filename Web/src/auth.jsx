@@ -34,4 +34,4 @@ export function AuthProvider({ children }) {
 export const useAuth = () => useContext(AuthContext)
 
 /** Where each role lands after login. */
-export const homeFor = (role) => ({ SELLER: '/seller', ADMIN: '/admin', VERIFIER: '/admin' })[role] || '/'
+export const homeFor = (role) => ({ SELLER: '/seller', ADMIN: '/admin', VERIFIER: '/admin' })[role] || '/account'

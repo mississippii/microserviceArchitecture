@@ -26,7 +26,7 @@ export default function ShopPage() {
       <section className="-mx-3 -mt-3 flex items-center gap-3 bg-white px-3 py-5 sm:mx-0 sm:mt-0 sm:rounded-2xl sm:px-6 sm:ring-1 sm:ring-line">
         <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-ink text-lg font-semibold text-white">{initials(s.shopName)}</span>
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold sm:text-2xl">{s.shopName}</h1>
+          <h1 className="truncate text-lg font-semibold sm:text-xl">{s.shopName}</h1>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
             <span className="inline-flex items-center gap-1 font-medium text-ink"><ShieldCheck className="size-4" aria-hidden /> Verified seller</span>
             <Rating score={s.qualityScore} />

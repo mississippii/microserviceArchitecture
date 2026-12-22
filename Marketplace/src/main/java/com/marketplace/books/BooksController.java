@@ -47,6 +47,7 @@ public class BooksController {
                                @DecimalMin("0") @Digits(integer = 10, fraction = 2) BigDecimal unitCost, // may come later, by editing the shipment
                                @DecimalMin("0.01") @Digits(integer = 10, fraction = 2) BigDecimal price, // may come later too
                                Listing.Unit unit,
+                               Listing.Unit priceUnit, // set: stock in `unit`, priced per this (crates sold per kg)
                                LocalDate expiresOn) {}
 
     public record PurchaseRequest(@NotEmpty @Size(max = 50) List<@Valid PurchaseLine> items,
@@ -97,7 +98,7 @@ public class BooksController {
     @PostMapping("/purchases")
     @ResponseStatus(HttpStatus.CREATED)
     public BooksService.PurchaseView purchase(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PurchaseRequest r) {
-        var lines = r.items().stream().map(i -> new BooksService.Line(i.productId(), i.quantity(), i.unitCost(), i.price(), i.unit(), i.expiresOn())).toList();
+        var lines = r.items().stream().map(i -> new BooksService.Line(i.productId(), i.quantity(), i.unitCost(), i.price(), i.unit(), i.priceUnit(), i.expiresOn())).toList();
         return books.purchase(me(jwt), lines, r.paymentMethod(), r.note());
     }
 
